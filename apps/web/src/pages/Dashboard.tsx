@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   ArrowRight,
   Plus,
+  Flame,
 } from 'lucide-react';
 import { formatTime, formatDate } from '../lib/date-utils';
 import { Link } from 'react-router';
@@ -277,6 +278,42 @@ export const Dashboard: React.FC = () => {
               }}
             >
               <CheckCircle2 size={20} />
+            </div>
+          </div>
+        </Card>
+
+        <Card>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                Focus Today / Streak
+              </p>
+              <h3 style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '4px', color: 'var(--warning)' }}>
+                {loading ? (
+                  <Skeleton width="60px" height="32px" />
+                ) : (
+                  `${summary?.counts?.focusMinutesToday ?? 0}m`
+                )}
+              </h3>
+              {!loading && (
+                <Link to="/focus" style={{ fontSize: '0.75rem', fontWeight: 600 }}>
+                  {summary?.counts?.focusStreakDays ?? 0}d streak • Open Timer →
+                </Link>
+              )}
+            </div>
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                color: 'var(--warning)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Flame size={20} />
             </div>
           </div>
         </Card>

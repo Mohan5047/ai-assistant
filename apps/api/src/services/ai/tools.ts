@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { eventService, taskService, dashboardService } from '../index.js';
+import { eventService, taskService, dashboardService, focusService } from '../index.js';
+import { FocusMode } from '@personal-ai-assistant/shared';
 import { createReminder } from '../../jobs/reminder.service.js';
 import { getPrismaClient } from '../../config/index.js';
 import { logger } from '../../utils/index.js';
@@ -127,6 +128,23 @@ export const AI_TOOLS: Record<string, ToolDefinition> = {
     name: 'get_user_preferences',
     description: 'Get user timezone, language, and notification preferences',
     parameters: z.object({}),
+  },
+  start_focus_session: {
+    name: 'start_focus_session',
+    description: 'Start a Pomodoro or Deep Work focus timer session, optionally linked to a task',
+    parameters: z.object({
+      mode: z.enum(['POMODORO', 'DEEP_WORK', 'SHORT_BREAK', 'LONG_BREAK']).default('POMODORO'),
+      plannedMinutes: z.number().int().min(1).max(240).default(25),
+      taskId: z.string().uuid().optional(),
+      label: z.string().optional(),
+    }),
+  },
+  get_productivity_analytics: {
+    name: 'get_productivity_analytics',
+    description: 'Get focus timer statistics, streak days, completion rates, and daily breakdown',
+    parameters: z.object({
+      days: z.number().int().min(1).max(90).default(7),
+    }),
   },
 };
 
@@ -276,6 +294,25 @@ export async function executeToolCall(
             notificationPreferences: user?.notificationPreferences,
           },
         };
+      }
+      case 'start_focus_session': {
+        const session = await focusService.startFocusSession(userId, {
+          mode: args.mode as FocusMode,
+          plannedMinutes: args.plannedMinutes,
+          taskId: args.taskId,
+          label: args.label,
+        });
+        return { success: true, data: session };
+      }
+      case 'get_productivity_analytics': {
+        const prisma = getPrismaClient();
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        const analytics = await focusService.getProductivityAnalytics(
+          userId,
+          args.days,
+          user?.timezone || 'UTC'
+        );
+        return { success: true, data: analytics };
       }
       default:
         return { success: false, error: `Unhandled tool ${toolName}` };

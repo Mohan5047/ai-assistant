@@ -19,6 +19,11 @@ import type {
   GoogleCalendarStatus,
   CalendarSyncResult,
   PaginatedResponse,
+  FocusSessionResponse,
+  StartFocusSessionRequest,
+  CompleteFocusSessionRequest,
+  FocusFilterQuery,
+  ProductivityAnalyticsResponse,
 } from '@personal-ai-assistant/shared';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
@@ -160,6 +165,19 @@ class ApiClient {
     getAuthUrl: () => this.get<{ authUrl: string }>('/calendar/google/auth-url'),
     disconnect: () => this.post<{ message: string }>('/calendar/google/disconnect'),
     sync: () => this.post<CalendarSyncResult>('/calendar/sync'),
+  };
+
+  // Focus Timer & Productivity Analytics
+  focus = {
+    getActive: () => this.get<FocusSessionResponse | null>('/focus/active'),
+    listSessions: (params?: FocusFilterQuery) =>
+      this.request<PaginatedResponse<FocusSessionResponse>>('/focus/sessions', { params }),
+    start: (data: StartFocusSessionRequest) => this.post<FocusSessionResponse>('/focus/sessions', data),
+    complete: (id: string, data: CompleteFocusSessionRequest) =>
+      this.post<FocusSessionResponse>(`/focus/sessions/${id}/complete`, data),
+    delete: (id: string) => this.delete<void>(`/focus/sessions/${id}`),
+    getAnalytics: (days = 7) =>
+      this.get<ProductivityAnalyticsResponse>('/focus/analytics', { params: { days } }),
   };
 }
 

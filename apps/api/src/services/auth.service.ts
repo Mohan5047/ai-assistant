@@ -301,6 +301,7 @@ export async function exportUserData(userId: string): Promise<AccountExportRespo
   const events = await prisma.event.findMany({ where: { userId } });
   const tasks = await prisma.task.findMany({ where: { userId } });
   const reminders = await prisma.reminder.findMany({ where: { userId } });
+  const focusSessions = await prisma.focusSession.findMany({ where: { userId } });
 
   return {
     user: toUserProfile(user),
@@ -352,6 +353,21 @@ export async function exportUserData(userId: string): Promise<AccountExportRespo
       failureReason: r.failureReason,
       attempts: r.attempts,
       createdAt: r.createdAt.toISOString(),
+    })),
+    focusSessions: focusSessions.map((fs) => ({
+      id: fs.id,
+      userId: fs.userId,
+      taskId: fs.taskId,
+      label: fs.label,
+      mode: fs.mode as any,
+      plannedMinutes: fs.plannedMinutes,
+      actualMinutes: fs.actualMinutes,
+      status: fs.status as any,
+      startedAt: fs.startedAt.toISOString(),
+      endedAt: fs.endedAt?.toISOString() || null,
+      notes: fs.notes,
+      createdAt: fs.createdAt.toISOString(),
+      updatedAt: fs.updatedAt.toISOString(),
     })),
     preferences: (user.notificationPreferences as any) || DEFAULT_NOTIFICATION_PREFERENCES,
     exportedAt: new Date().toISOString(),

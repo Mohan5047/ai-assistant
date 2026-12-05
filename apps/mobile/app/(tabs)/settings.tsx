@@ -100,6 +100,24 @@ export default function SettingsScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[styles.menuItem, { borderBottomColor: colors.border }]}
+            onPress={() => router.push('/focus')}
+          >
+            <View style={styles.menuItemLeft}>
+              <View style={[styles.iconWrap, { backgroundColor: '#EDE9FE' }]}>
+                <Ionicons name="timer-outline" size={20} color="#7C3AED" />
+              </View>
+              <View>
+                <Text style={[styles.menuItemTitle, { color: colors.text }]}>Focus & Analytics</Text>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+                  Pomodoro timer, streaks & productivity stats
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={styles.menuItem}
             onPress={() => router.push('/notifications')}
           >

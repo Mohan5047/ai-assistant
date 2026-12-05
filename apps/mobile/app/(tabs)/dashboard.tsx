@@ -128,7 +128,14 @@ export default function DashboardScreen() {
             onPress={() => router.push('/daily-plan')}
           >
             <Ionicons name="sparkles" size={20} color="#F59E0B" />
-            <Text style={[styles.quickActionText, { color: colors.text }]}>Daily Plan</Text>
+            <Text style={[styles.quickActionText, { color: colors.text }]}>Plan</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => router.push('/focus')}
+          >
+            <Ionicons name="timer-outline" size={20} color="#8B5CF6" />
+            <Text style={[styles.quickActionText, { color: colors.text }]}>Focus</Text>
           </TouchableOpacity>
         </View>
 
@@ -151,6 +158,12 @@ export default function DashboardScreen() {
               {summary?.overdueTasks?.length || 0}
             </Text>
             <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Overdue</Text>
+          </Card>
+          <Card style={styles.statCard}>
+            <Text style={[styles.statNum, { color: '#F59E0B' }]}>
+              {summary?.counts?.focusMinutesToday ?? 0}m
+            </Text>
+            <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Focus</Text>
           </Card>
         </View>
 

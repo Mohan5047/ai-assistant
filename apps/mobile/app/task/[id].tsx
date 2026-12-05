@@ -175,6 +175,21 @@ export default function TaskDetailScreen() {
           size="lg"
           style={{ marginTop: 12 }}
         />
+
+        {!isDone && (
+          <Button
+            title="Start Focus Timer on Task"
+            variant="secondary"
+            icon={<Ionicons name="timer-outline" size={18} color={colors.text} />}
+            onPress={() =>
+              router.push(
+                `/focus?taskId=${task.id}&taskTitle=${encodeURIComponent(task.title)}`
+              )
+            }
+            size="lg"
+            style={{ marginTop: 10 }}
+          />
+        )}
       </ScrollView>
     </SafeAreaView>
   );

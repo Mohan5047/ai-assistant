@@ -77,11 +77,11 @@ personal-ai-assistant/
 ├── apps/
 │   ├── api/                       # Express REST API, Prisma schema, background worker
 │   │   ├── prisma/
-│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, CalendarConnection, AiThread, Device, PasswordResetToken
+│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, FocusSession, CalendarConnection, AiThread, Device, PasswordResetToken
 │   │   │   └── migrations/        # Immutable SQL migrations
 │   │   ├── src/
 │   │   │   ├── config/            # Environment validation (Zod) & Prisma singleton
-│   │   │   ├── controllers/       # HTTP controllers (auth, events, tasks, dashboard, ai, calendar, notifications)
+│   │   │   ├── controllers/       # HTTP controllers (auth, events, tasks, focus, dashboard, ai, calendar, notifications)
 │   │   │   ├── middleware/        # Authentication, Zod validation, error handler, rate limit
 │   │   │   ├── routes/            # REST route definitions
 │   │   │   ├── services/          # Core business logic:
@@ -90,11 +90,12 @@ personal-ai-assistant/
 │   │   │   │   ├── auth.service.ts
 │   │   │   │   ├── event.service.ts
 │   │   │   │   ├── task.service.ts
+│   │   │   │   ├── focus.service.ts
 │   │   │   │   ├── notification.service.ts
 │   │   │   │   └── dashboard.service.ts
 │   │   │   ├── jobs/              # BullMQ queue definitions, push service, email service
 │   │   │   ├── utils/             # AES-256 encryption, logger, JWT, async wrapper
-│   │   │   ├── tests/             # 10 test suites (62 unit & integration tests)
+│   │   │   ├── tests/             # 11 test suites (69 unit & integration tests)
 │   │   │   ├── app.ts             # Express app setup & middleware pipeline
 │   │   │   ├── server.ts          # Main HTTP server entrypoint
 │   │   │   └── worker.ts          # Standalone BullMQ worker entrypoint
@@ -105,7 +106,7 @@ personal-ai-assistant/
 │   │   │   ├── components/        # Component UI library (Button, Card, Input, Modal, Badge, etc.)
 │   │   │   ├── context/           # AuthContext & ThemeContext
 │   │   │   ├── lib/               # Typed API client & date formatting helpers
-│   │   │   ├── pages/             # Dashboard, Calendar, Tasks, AiChat, Settings, Login, Register
+│   │   │   ├── pages/             # Dashboard, Calendar, Tasks, Focus, AiChat, Settings, Login, Register
 │   │   │   ├── App.tsx            # Protected client-side routing
 │   │   │   └── main.tsx           # Web entrypoint
 │   │   ├── nginx.conf             # Nginx configuration for production SPA routing
@@ -129,6 +130,7 @@ personal-ai-assistant/
 │       │   ├── event/             # Event creation & detail views
 │       │   ├── task/              # Task creation & detail views
 │       │   ├── daily-plan.tsx     # AI daily planning timeline
+│       │   ├── focus.tsx          # Pomodoro / Deep Work timer, streaks & productivity charts
 │       │   ├── notifications.tsx  # Push notifications, quiet hours across midnight, test push
 │       │   ├── profile.tsx        # Profile edit, GDPR JSON export, account deletion modal
 │       │   └── calendar-status.tsx# Google Calendar sync status & manual trigger
@@ -245,7 +247,7 @@ npm run dev:mobile
 The repository includes a comprehensive automated test suite verifying auth, events, tasks, AI tool calling, daily planning, Google Calendar encryption, reminder idempotency, device registration, quiet hours, GDPR export, and cascading account deletion:
 
 ```bash
-# Run all 62 backend test suites
+# Run all 69 backend test suites
 npm test
 
 # Run strict TypeScript typecheck across all 3 workspaces (api, web, mobile)
@@ -315,3 +317,9 @@ npx eas-cli build --profile preview --platform all
 | `GET` | `/api/notifications/preferences` | Get push/email and quiet hours preferences | Yes |
 | `PUT` | `/api/notifications/preferences` | Update push/email and quiet hours preferences | Yes |
 | `POST` | `/api/notifications/test-push` | Send diagnostic test push notification | Yes |
+| `GET` | `/api/focus/active` | Fetch currently running focus timer session | Yes |
+| `GET` | `/api/focus/sessions` | List paginated focus session history | Yes |
+| `POST` | `/api/focus/sessions` | Start a new Pomodoro / Deep Work focus session | Yes |
+| `POST` | `/api/focus/sessions/:id/complete` | Complete or stop a focus session early | Yes |
+| `DELETE` | `/api/focus/sessions/:id` | Delete a focus session record | Yes |
+| `GET` | `/api/focus/analytics` | Retrieve streaks, completion rate, and daily focus breakdown | Yes |

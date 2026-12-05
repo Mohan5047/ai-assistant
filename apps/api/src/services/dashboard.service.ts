@@ -1,6 +1,7 @@
 import { getPrismaClient } from '../config/index.js';
 import type { EventResponse, TaskResponse, DashboardSummary, TaskPriority, TaskStatus } from '@personal-ai-assistant/shared';
 import type { Event, Task } from '@prisma/client';
+import { getProductivityAnalytics } from './focus.service.js';
 
 function toEventResponse(event: Event): EventResponse {
   return {
@@ -70,6 +71,7 @@ export async function getDashboardSummary(
     tasksTodoTotal,
     tasksCompletedToday,
     upcomingRemindersCount,
+    focusAnalytics,
   ] = await Promise.all([
     // Today events
     prisma.event.findMany({
@@ -145,6 +147,8 @@ export async function getDashboardSummary(
         scheduledAt: { gte: now, lte: tomorrowEnd },
       },
     }),
+    // Focus analytics summary (today + streak)
+    getProductivityAnalytics(userId, 7, userTimezone),
   ]);
 
   // Generate real daily briefing
@@ -185,6 +189,8 @@ export async function getDashboardSummary(
       tasksOverdueTotal: overdueTasks.length,
       tasksCompletedToday,
       upcomingRemindersTotal: upcomingRemindersCount,
+      focusMinutesToday: focusAnalytics.todayFocusMinutes,
+      focusStreakDays: focusAnalytics.currentStreakDays,
     },
     dailyBriefing: {
       greeting: timeGreeting,

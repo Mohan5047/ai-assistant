@@ -53,6 +53,7 @@ export interface AccountExportResponse {
   events: import('./event.types.js').EventResponse[];
   tasks: import('./task.types.js').TaskResponse[];
   reminders: import('./reminder.types.js').ReminderResponse[];
+  focusSessions?: import('./focus.types.js').FocusSessionResponse[];
   preferences: import('./user.types.js').NotificationPreferences;
   exportedAt: string;
 }

@@ -29,6 +29,7 @@ function NavigationStack() {
         <Stack.Screen name="task/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="task/[id]" />
         <Stack.Screen name="daily-plan" />
+        <Stack.Screen name="focus" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="calendar-status" />

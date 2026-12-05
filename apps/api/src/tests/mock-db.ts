@@ -121,6 +121,22 @@ export interface MockPasswordResetTokenRecord {
   createdAt: Date;
 }
 
+export interface MockFocusSessionRecord {
+  id: string;
+  userId: string;
+  taskId: string | null;
+  label: string | null;
+  mode: 'POMODORO' | 'DEEP_WORK' | 'SHORT_BREAK' | 'LONG_BREAK';
+  plannedMinutes: number;
+  actualMinutes: number;
+  status: 'ACTIVE' | 'COMPLETED' | 'INTERRUPTED';
+  startedAt: Date;
+  endedAt: Date | null;
+  notes: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export function createMockPrismaClient(): PrismaClient {
   const users: MockUserRecord[] = [];
   const events: MockEventRecord[] = [];
@@ -131,6 +147,7 @@ export function createMockPrismaClient(): PrismaClient {
   const aiMessages: MockAiMessageRecord[] = [];
   const devices: MockDeviceRecord[] = [];
   const passwordResetTokens: MockPasswordResetTokenRecord[] = [];
+  const focusSessions: MockFocusSessionRecord[] = [];
 
   const mockClient = {
     $connect: async () => {},
@@ -194,6 +211,7 @@ export function createMockPrismaClient(): PrismaClient {
         for (let i = aiThreads.length - 1; i >= 0; i--) if (aiThreads[i]!.userId === where.id) aiThreads.splice(i, 1);
         for (let i = devices.length - 1; i >= 0; i--) if (devices[i]!.userId === where.id) devices.splice(i, 1);
         for (let i = passwordResetTokens.length - 1; i >= 0; i--) if (passwordResetTokens[i]!.userId === where.id) passwordResetTokens.splice(i, 1);
+        for (let i = focusSessions.length - 1; i >= 0; i--) if (focusSessions[i]!.userId === where.id) focusSessions.splice(i, 1);
         return deleted;
       },
     },
@@ -353,6 +371,10 @@ export function createMockPrismaClient(): PrismaClient {
             if (where.dueDate.gte && (!t.dueDate || t.dueDate < new Date(where.dueDate.gte))) return false;
             if (where.dueDate.lte && (!t.dueDate || t.dueDate > new Date(where.dueDate.lte))) return false;
             if (where.dueDate.lt && (!t.dueDate || t.dueDate >= new Date(where.dueDate.lt))) return false;
+          }
+          if (where.completedAt) {
+            if (where.completedAt.gte && (!t.completedAt || t.completedAt < new Date(where.completedAt.gte))) return false;
+            if (where.completedAt.lte && (!t.completedAt || t.completedAt > new Date(where.completedAt.lte))) return false;
           }
           if (where.search && where.title && where.title.contains) {
             if (!t.title.toLowerCase().includes(where.title.contains.toLowerCase())) return false;
@@ -683,6 +705,139 @@ export function createMockPrismaClient(): PrismaClient {
       },
     },
 
+    focusSession: {
+      create: async ({ data, include }: { data: any; include?: any }) => {
+        const rec: MockFocusSessionRecord = {
+          id: data.id || crypto.randomUUID(),
+          userId: data.userId,
+          taskId: data.taskId ?? null,
+          label: data.label ?? null,
+          mode: data.mode || 'POMODORO',
+          plannedMinutes: data.plannedMinutes ?? 25,
+          actualMinutes: data.actualMinutes ?? 0,
+          status: data.status || 'ACTIVE',
+          startedAt: data.startedAt ? new Date(data.startedAt) : new Date(),
+          endedAt: data.endedAt ? new Date(data.endedAt) : null,
+          notes: data.notes ?? null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        focusSessions.push(rec);
+        if (include?.task) {
+          const t = rec.taskId ? tasks.find((tk) => tk.id === rec.taskId) || null : null;
+          return { ...rec, task: t };
+        }
+        return rec;
+      },
+      findFirst: async ({ where = {}, include, orderBy }: { where?: any; include?: any; orderBy?: any }) => {
+        const list = focusSessions.filter((s) => {
+          if (where.id && s.id !== where.id) return false;
+          if (where.userId && s.userId !== where.userId) return false;
+          if (where.status && s.status !== where.status) return false;
+          return true;
+        });
+        if (orderBy?.startedAt === 'desc') {
+          list.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+        }
+        const found = list[0] || null;
+        if (!found) return null;
+        if (include?.task) {
+          const t = found.taskId ? tasks.find((tk) => tk.id === found.taskId) || null : null;
+          return { ...found, task: t };
+        }
+        return found;
+      },
+      findMany: async ({
+        where = {},
+        include,
+        orderBy,
+        skip = 0,
+        take = 100,
+      }: {
+        where?: any;
+        include?: any;
+        orderBy?: any;
+        skip?: number;
+        take?: number;
+      }) => {
+        const filtered = focusSessions.filter((s) => {
+          if (where.userId && s.userId !== where.userId) return false;
+          if (where.status) {
+            if (typeof where.status === 'string' && s.status !== where.status) return false;
+            if (where.status.in && !where.status.in.includes(s.status)) return false;
+          }
+          if (where.mode && s.mode !== where.mode) return false;
+          if (where.startedAt) {
+            if (where.startedAt.gte && s.startedAt < new Date(where.startedAt.gte)) return false;
+            if (where.startedAt.lte && s.startedAt > new Date(where.startedAt.lte)) return false;
+          }
+          return true;
+        });
+
+        if (orderBy?.startedAt === 'desc') {
+          filtered.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+        } else if (orderBy?.startedAt === 'asc') {
+          filtered.sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+        }
+
+        const sliced = filtered.slice(skip, skip + take);
+        if (include?.task) {
+          return sliced.map((s) => ({
+            ...s,
+            task: s.taskId ? tasks.find((tk) => tk.id === s.taskId) || null : null,
+          }));
+        }
+        return sliced;
+      },
+      count: async ({ where = {} }: { where?: any }) => {
+        const list = await mockClient.focusSession.findMany({ where, skip: 0, take: 999999 });
+        return list.length;
+      },
+      update: async ({ where, data, include }: { where: { id: string }; data: any; include?: any }) => {
+        const idx = focusSessions.findIndex((s) => s.id === where.id);
+        if (idx === -1) throw new Error('FocusSession not found');
+        const existing = focusSessions[idx]!;
+        const updated: MockFocusSessionRecord = {
+          ...existing,
+          ...data,
+          endedAt: data.endedAt !== undefined ? (data.endedAt ? new Date(data.endedAt) : null) : existing.endedAt,
+          updatedAt: new Date(),
+        };
+        focusSessions[idx] = updated;
+        if (include?.task) {
+          const t = updated.taskId ? tasks.find((tk) => tk.id === updated.taskId) || null : null;
+          return { ...updated, task: t };
+        }
+        return updated;
+      },
+      updateMany: async ({ where = {}, data }: { where?: any; data: any }) => {
+        let count = 0;
+        for (const s of focusSessions) {
+          if (where.userId && s.userId !== where.userId) continue;
+          if (where.status && s.status !== where.status) continue;
+          Object.assign(s, data, { updatedAt: new Date() });
+          count++;
+        }
+        return { count };
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const idx = focusSessions.findIndex((s) => s.id === where.id);
+        if (idx === -1) throw new Error('FocusSession not found');
+        return focusSessions.splice(idx, 1)[0]!;
+      },
+      deleteMany: async ({ where = {} }: { where?: any }) => {
+        let count = 0;
+        for (let i = focusSessions.length - 1; i >= 0; i--) {
+          const s = focusSessions[i]!;
+          if (!where.userId || s.userId === where.userId) {
+            focusSessions.splice(i, 1);
+            count++;
+          }
+        }
+        return { count };
+      },
+    },
+
     __clearAll: () => {
       users.length = 0;
       events.length = 0;
@@ -693,6 +848,7 @@ export function createMockPrismaClient(): PrismaClient {
       aiMessages.length = 0;
       devices.length = 0;
       passwordResetTokens.length = 0;
+      focusSessions.length = 0;
     },
   };
 

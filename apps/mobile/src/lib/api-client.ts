@@ -29,6 +29,11 @@ import type {
   DeleteAccountRequest,
   AccountExportResponse,
   PaginatedResponse,
+  FocusSessionResponse,
+  StartFocusSessionRequest,
+  CompleteFocusSessionRequest,
+  FocusFilterQuery,
+  ProductivityAnalyticsResponse,
 } from '@personal-ai-assistant/shared';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api';
@@ -216,6 +221,19 @@ class MobileApiClient {
     getPreferences: () => this.get<NotificationPreferences>('/notifications/preferences'),
     updatePreferences: (data: UpdateNotificationPreferencesRequest) => this.put<NotificationPreferences>('/notifications/preferences', data),
     sendTestPush: () => this.post<{ sent: number; failed: number }>('/notifications/test-push'),
+  };
+
+  // Focus Timer & Productivity Analytics
+  focus = {
+    getActive: () => this.get<FocusSessionResponse | null>('/focus/active'),
+    listSessions: (params?: FocusFilterQuery) =>
+      this.request<PaginatedResponse<FocusSessionResponse>>('/focus/sessions', { params }),
+    start: (data: StartFocusSessionRequest) => this.post<FocusSessionResponse>('/focus/sessions', data),
+    complete: (id: string, data: CompleteFocusSessionRequest) =>
+      this.post<FocusSessionResponse>(`/focus/sessions/${id}/complete`, data),
+    delete: (id: string) => this.delete<void>(`/focus/sessions/${id}`),
+    getAnalytics: (days = 7) =>
+      this.get<ProductivityAnalyticsResponse>('/focus/analytics', { params: { days } }),
   };
 }
 

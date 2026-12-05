@@ -53,6 +53,8 @@ export interface DashboardSummary {
     tasksOverdueTotal: number;
     tasksCompletedToday: number;
     upcomingRemindersTotal: number;
+    focusMinutesToday?: number;
+    focusStreakDays?: number;
   };
   dailyBriefing?: {
     greeting: string;

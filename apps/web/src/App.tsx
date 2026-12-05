@@ -6,6 +6,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { Dashboard } from './pages/Dashboard';
 import { Calendar } from './pages/Calendar';
 import { Tasks } from './pages/Tasks';
+import { Focus } from './pages/Focus';
 import { AiChat } from './pages/AiChat';
 import { Settings } from './pages/Settings';
 import { Login } from './pages/Login';
@@ -72,6 +73,7 @@ export default function App() {
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/calendar" element={<Calendar />} />
                 <Route path="/tasks" element={<Tasks />} />
+                <Route path="/focus" element={<Focus />} />
                 <Route path="/ai" element={<AiChat />} />
                 <Route path="/settings" element={<Settings />} />
               </Route>

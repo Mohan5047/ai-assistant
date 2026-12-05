@@ -67,6 +67,19 @@ enum AiRole {
   TOOL
 }
 
+enum FocusMode {
+  POMODORO
+  DEEP_WORK
+  SHORT_BREAK
+  LONG_BREAK
+}
+
+enum FocusSessionStatus {
+  ACTIVE
+  COMPLETED
+  INTERRUPTED
+}
+
 model User {
   id                      String                @id @default(uuid()) @db.Uuid
   email                   String                @unique
@@ -87,6 +100,7 @@ model User {
   aiThreads               AiThread[]
   devices                 Device[]
   passwordResetTokens     PasswordResetToken[]
+  focusSessions           FocusSession[]
   auditEvents             AuditEvent[]
 
   @@map("users")
@@ -142,6 +156,7 @@ model Task {
   user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   event           Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
   reminders       Reminder[]
+  focusSessions   FocusSession[]
 
   @@index([userId, status])
   @@index([userId, dueDate])
@@ -268,4 +283,27 @@ model AuditEvent {
   @@index([action])
   @@index([createdAt])
   @@map("audit_events")
+}
+
+model FocusSession {
+  id             String             @id @default(uuid()) @db.Uuid
+  userId         String             @map("user_id") @db.Uuid
+  taskId         String?            @map("task_id") @db.Uuid
+  label          String?
+  mode           FocusMode          @default(POMODORO)
+  plannedMinutes Int                @default(25) @map("planned_minutes")
+  actualMinutes  Int                @default(0) @map("actual_minutes")
+  status         FocusSessionStatus @default(ACTIVE)
+  startedAt      DateTime           @default(now()) @map("started_at")
+  endedAt        DateTime?          @map("ended_at")
+  notes          String?
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task           Task?              @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+  @@index([userId, status])
+  @@map("focus_sessions")
 }

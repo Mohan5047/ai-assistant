@@ -175,6 +175,50 @@ export class DefaultAiProvider implements AiProvider {
       };
     }
 
+    // 7b. Match: Start focus / pomodoro session
+    const focusMatch = input.match(
+      /start (?:a )?(?:(\d+)[\s-]*min(?:ute)?s? )?(pomodoro|deep work|focus)(?:\s+focus)?(?:\s+session)?(?:\s+(?:on|for)\s+(.+))?$/i
+    );
+    if (focusMatch || lower.includes('start pomodoro') || lower.includes('start focus')) {
+      const minutes = focusMatch?.[1] ? parseInt(focusMatch[1], 10) : lower.includes('deep work') ? 50 : 25;
+      const mode = lower.includes('deep work') ? 'DEEP_WORK' : 'POMODORO';
+      const label = focusMatch?.[3]?.trim();
+
+      toolCalls.push({
+        id: crypto.randomUUID(),
+        name: 'start_focus_session',
+        arguments: {
+          mode,
+          plannedMinutes: minutes,
+          ...(label ? { label } : {}),
+        },
+      });
+
+      return {
+        reply: `Started a ${minutes}-minute ${mode === 'DEEP_WORK' ? 'Deep Work' : 'Pomodoro'} focus session${label ? ` for "${label}"` : ''}. Stay focused!`,
+        toolCalls,
+      };
+    }
+
+    // 7c. Match: Productivity / focus analytics
+    if (
+      lower.includes('productivity') ||
+      lower.includes('focus stats') ||
+      lower.includes('focus analytics') ||
+      lower.includes('focus streak')
+    ) {
+      toolCalls.push({
+        id: crypto.randomUUID(),
+        name: 'get_productivity_analytics',
+        arguments: { days: 7 },
+      });
+
+      return {
+        reply: 'Here is your 7-day focus and productivity analytics summary:',
+        toolCalls,
+      };
+    }
+
     // 8. Match: Delete request -> Destructive action triggering confirmation
     const deleteMatch = input.match(/delete (?:the )?event (?:with id )?([a-f0-9-]+)/i);
     if (deleteMatch) {

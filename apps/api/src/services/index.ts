@@ -6,3 +6,4 @@ export * as reminderService from '../jobs/reminder.service.js';
 export * as aiService from './ai/ai.service.js';
 export * as calendarService from './calendar/google-calendar.service.js';
 export * as notificationService from './notification.service.js';
+export * as focusService from './focus.service.js';
