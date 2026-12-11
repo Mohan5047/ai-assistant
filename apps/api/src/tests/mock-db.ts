@@ -181,6 +181,30 @@ export interface MockNoteRecord {
   updatedAt: Date;
 }
 
+export interface MockGoalRecord {
+  id: string;
+  userId: string;
+  title: string;
+  description: string | null;
+  category: string;
+  targetDate: Date | null;
+  status: 'ACTIVE' | 'COMPLETED' | 'PAUSED' | 'ARCHIVED';
+  color: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MockGoalMilestoneRecord {
+  id: string;
+  goalId: string;
+  title: string;
+  isCompleted: boolean;
+  completedAt: Date | null;
+  sortOrder: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export function createMockPrismaClient(): PrismaClient {
   const users: MockUserRecord[] = [];
   const events: MockEventRecord[] = [];
@@ -195,6 +219,8 @@ export function createMockPrismaClient(): PrismaClient {
   const habits: MockHabitRecord[] = [];
   const habitLogs: MockHabitLogRecord[] = [];
   const notes: MockNoteRecord[] = [];
+  const goals: MockGoalRecord[] = [];
+  const goalMilestones: MockGoalMilestoneRecord[] = [];
 
   const mockClient = {
     $connect: async () => {},
@@ -262,6 +288,13 @@ export function createMockPrismaClient(): PrismaClient {
         for (let i = habits.length - 1; i >= 0; i--) if (habits[i]!.userId === where.id) habits.splice(i, 1);
         for (let i = habitLogs.length - 1; i >= 0; i--) if (habitLogs[i]!.userId === where.id) habitLogs.splice(i, 1);
         for (let i = notes.length - 1; i >= 0; i--) if (notes[i]!.userId === where.id) notes.splice(i, 1);
+        for (let i = goals.length - 1; i >= 0; i--) {
+          if (goals[i]!.userId === where.id) {
+            const gid = goals[i]!.id;
+            for (let j = goalMilestones.length - 1; j >= 0; j--) if (goalMilestones[j]!.goalId === gid) goalMilestones.splice(j, 1);
+            goals.splice(i, 1);
+          }
+        }
         return deleted;
       },
     },
@@ -1107,6 +1140,153 @@ export function createMockPrismaClient(): PrismaClient {
       },
     },
 
+    goal: {
+      create: async ({ data, include }: { data: any; include?: any }) => {
+        const rec: MockGoalRecord = {
+          id: data.id || crypto.randomUUID(),
+          userId: data.userId,
+          title: data.title,
+          description: data.description ?? null,
+          category: data.category || 'Personal',
+          targetDate: data.targetDate ? new Date(data.targetDate) : null,
+          status: data.status || 'ACTIVE',
+          color: data.color || '#4f46e5',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        goals.push(rec);
+
+        if (data.milestones?.create && Array.isArray(data.milestones.create)) {
+          data.milestones.create.forEach((m: any, idx: number) => {
+            goalMilestones.push({
+              id: m.id || crypto.randomUUID(),
+              goalId: rec.id,
+              title: m.title,
+              isCompleted: m.isCompleted ?? false,
+              completedAt: m.completedAt ? new Date(m.completedAt) : null,
+              sortOrder: m.sortOrder ?? idx,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            });
+          });
+        }
+
+        if (include?.milestones) {
+          const ms = goalMilestones
+            .filter((m) => m.goalId === rec.id)
+            .sort((a, b) => a.sortOrder - b.sortOrder);
+          return { ...rec, milestones: ms };
+        }
+        return rec;
+      },
+      findFirst: async ({ where = {}, include }: { where?: any; include?: any }) => {
+        const found = goals.find((g) => {
+          if (where.id && g.id !== where.id) return false;
+          if (where.userId && g.userId !== where.userId) return false;
+          return true;
+        }) || null;
+        if (!found) return null;
+        if (include?.milestones) {
+          const ms = goalMilestones
+            .filter((m) => m.goalId === found.id)
+            .sort((a, b) => a.sortOrder - b.sortOrder);
+          return { ...found, milestones: ms };
+        }
+        return found;
+      },
+      findMany: async ({ where = {}, include }: { where?: any; include?: any }) => {
+        const filtered = goals.filter((g) => {
+          if (where.userId && g.userId !== where.userId) return false;
+          if (where.status && g.status !== where.status) return false;
+          if (where.category && g.category.toLowerCase() !== where.category.toLowerCase()) return false;
+          return true;
+        });
+        filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        if (include?.milestones) {
+          return filtered.map((g) => ({
+            ...g,
+            milestones: goalMilestones
+              .filter((m) => m.goalId === g.id)
+              .sort((a, b) => a.sortOrder - b.sortOrder),
+          }));
+        }
+        return filtered;
+      },
+      update: async ({ where, data, include }: { where: { id: string }; data: any; include?: any }) => {
+        const idx = goals.findIndex((g) => g.id === where.id);
+        if (idx === -1) throw new Error('Goal not found');
+        const updated = {
+          ...goals[idx]!,
+          ...data,
+          targetDate: data.targetDate !== undefined ? (data.targetDate ? new Date(data.targetDate) : null) : goals[idx]!.targetDate,
+          updatedAt: new Date(),
+        };
+        goals[idx] = updated;
+        if (include?.milestones) {
+          const ms = goalMilestones
+            .filter((m) => m.goalId === updated.id)
+            .sort((a, b) => a.sortOrder - b.sortOrder);
+          return { ...updated, milestones: ms };
+        }
+        return updated;
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const idx = goals.findIndex((g) => g.id === where.id);
+        if (idx === -1) throw new Error('Goal not found');
+        const removed = goals.splice(idx, 1)[0]!;
+        for (let i = goalMilestones.length - 1; i >= 0; i--) {
+          if (goalMilestones[i]!.goalId === where.id) goalMilestones.splice(i, 1);
+        }
+        return removed;
+      },
+    },
+
+    goalMilestone: {
+      create: async ({ data }: { data: any }) => {
+        const ms: MockGoalMilestoneRecord = {
+          id: data.id || crypto.randomUUID(),
+          goalId: data.goalId,
+          title: data.title,
+          isCompleted: data.isCompleted ?? false,
+          completedAt: data.completedAt ? new Date(data.completedAt) : null,
+          sortOrder: data.sortOrder ?? 0,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        goalMilestones.push(ms);
+        return ms;
+      },
+      findFirst: async ({ where = {} }: { where?: any }) => {
+        return goalMilestones.find((m) => {
+          if (where.id && m.id !== where.id) return false;
+          if (where.goalId && m.goalId !== where.goalId) return false;
+          return true;
+        }) || null;
+      },
+      update: async ({ where, data }: { where: { id: string }; data: any }) => {
+        const idx = goalMilestones.findIndex((m) => m.id === where.id);
+        if (idx === -1) throw new Error('Milestone not found');
+        const updated = {
+          ...goalMilestones[idx]!,
+          ...data,
+          completedAt:
+            data.completedAt !== undefined
+              ? data.completedAt
+                ? new Date(data.completedAt)
+                : null
+              : goalMilestones[idx]!.completedAt,
+          updatedAt: new Date(),
+        };
+        goalMilestones[idx] = updated;
+        return updated;
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const idx = goalMilestones.findIndex((m) => m.id === where.id);
+        if (idx === -1) throw new Error('Milestone not found');
+        return goalMilestones.splice(idx, 1)[0]!;
+      },
+    },
+
     __clearAll: () => {
       users.length = 0;
       events.length = 0;
@@ -1121,6 +1301,8 @@ export function createMockPrismaClient(): PrismaClient {
       habits.length = 0;
       habitLogs.length = 0;
       notes.length = 0;
+      goals.length = 0;
+      goalMilestones.length = 0;
     },
   };
 

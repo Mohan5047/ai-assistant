@@ -77,11 +77,11 @@ personal-ai-assistant/
 ├── apps/
 │   ├── api/                       # Express REST API, Prisma schema, background worker
 │   │   ├── prisma/
-│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, FocusSession, Habit, HabitLog, Note, CalendarConnection, AiThread, Device, PasswordResetToken
+│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, FocusSession, Habit, HabitLog, Note, Goal, GoalMilestone, CalendarConnection, AiThread, Device, PasswordResetToken
 │   │   │   └── migrations/        # Immutable SQL migrations
 │   │   ├── src/
 │   │   │   ├── config/            # Environment validation (Zod) & Prisma singleton
-│   │   │   ├── controllers/       # HTTP controllers (auth, events, tasks, focus, habits, notes, dashboard, ai, calendar, notifications)
+│   │   │   ├── controllers/       # HTTP controllers (auth, events, tasks, focus, habits, notes, goals, dashboard, ai, calendar, notifications)
 │   │   │   ├── middleware/        # Authentication, Zod validation, error handler, rate limit
 │   │   │   ├── routes/            # REST route definitions
 │   │   │   ├── services/          # Core business logic:
@@ -93,11 +93,12 @@ personal-ai-assistant/
 │   │   │   │   ├── focus.service.ts
 │   │   │   │   ├── habit.service.ts
 │   │   │   │   ├── note.service.ts
+│   │   │   │   ├── goal.service.ts
 │   │   │   │   ├── notification.service.ts
 │   │   │   │   └── dashboard.service.ts
 │   │   │   ├── jobs/              # BullMQ queue definitions, push service, email service
 │   │   │   ├── utils/             # AES-256 encryption, logger, JWT, async wrapper
-│   │   │   ├── tests/             # 14 test suites (82 unit & integration tests)
+│   │   │   ├── tests/             # 15 test suites (85 unit & integration tests)
 │   │   │   ├── app.ts             # Express app setup & middleware pipeline
 │   │   │   ├── server.ts          # Main HTTP server entrypoint
 │   │   │   └── worker.ts          # Standalone BullMQ worker entrypoint
@@ -336,3 +337,10 @@ npx eas-cli build --profile preview --platform all
 | `PATCH` | `/api/notes/:id` | Update, pin, or tag a note | Yes |
 | `DELETE` | `/api/notes/:id` | Delete a note | Yes |
 | `POST` | `/api/notes/:id/extract-tasks` | Extract checklist/TODO lines into real user tasks | Yes |
+| `GET` | `/api/goals` | List goals with milestone progress percentages | Yes |
+| `POST` | `/api/goals` | Create a goal with optional initial milestones | Yes |
+| `PATCH` | `/api/goals/:id` | Update goal details or status | Yes |
+| `DELETE` | `/api/goals/:id` | Delete a goal and its milestones | Yes |
+| `POST` | `/api/goals/:id/milestones` | Add a milestone to a goal | Yes |
+| `PATCH` | `/api/goals/:id/milestones/:milestoneId` | Toggle completion or update a milestone | Yes |
+| `DELETE` | `/api/goals/:id/milestones/:milestoneId` | Delete a milestone | Yes |

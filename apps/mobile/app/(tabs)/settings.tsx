@@ -154,6 +154,24 @@ export default function SettingsScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[styles.menuItem, { borderBottomColor: colors.border }]}
+            onPress={() => router.push('/goals')}
+          >
+            <View style={styles.menuItemLeft}>
+              <View style={[styles.iconWrap, { backgroundColor: '#DCFCE7' }]}>
+                <Ionicons name="trophy-outline" size={20} color="#15803D" />
+              </View>
+              <View>
+                <Text style={[styles.menuItemTitle, { color: colors.text }]}>Goals & Milestones</Text>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+                  Long-term goals & milestone progress
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={styles.menuItem}
             onPress={() => router.push('/notifications')}
           >

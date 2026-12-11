@@ -8,3 +8,4 @@ export * as notificationController from './notification.controller.js';
 export * as focusController from './focus.controller.js';
 export * as habitController from './habit.controller.js';
 export * as noteController from './note.controller.js';
+export * as goalController from './goal.controller.js';

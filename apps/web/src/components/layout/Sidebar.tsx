@@ -10,6 +10,7 @@ import {
   Timer,
   Flame,
   StickyNote,
+  Target,
 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -19,6 +20,7 @@ export const Sidebar: React.FC = () => {
     { to: '/tasks', label: 'Tasks', icon: CheckSquare },
     { to: '/habits', label: 'Habits', icon: Flame },
     { to: '/notes', label: 'Notes & Journal', icon: StickyNote },
+    { to: '/goals', label: 'Goals', icon: Target },
     { to: '/focus', label: 'Focus & Stats', icon: Timer },
     { to: '/ai', label: 'AI Assistant', icon: Bot, badge: 'AI' },
     { to: '/settings', label: 'Settings', icon: Settings },

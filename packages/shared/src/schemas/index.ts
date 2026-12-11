@@ -7,3 +7,4 @@ export * from './notification.schemas.js';
 export * from './focus.schemas.js';
 export * from './habit.schemas.js';
 export * from './note.schemas.js';
+export * from './goal.schemas.js';

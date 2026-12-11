@@ -32,6 +32,7 @@ function NavigationStack() {
         <Stack.Screen name="focus" />
         <Stack.Screen name="habits" />
         <Stack.Screen name="notes" />
+        <Stack.Screen name="goals" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="calendar-status" />

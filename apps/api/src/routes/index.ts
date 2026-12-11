@@ -10,6 +10,7 @@ import notificationRoutes from './notification.routes.js';
 import focusRoutes from './focus.routes.js';
 import habitRoutes from './habit.routes.js';
 import noteRoutes from './note.routes.js';
+import goalRoutes from './goal.routes.js';
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use('/notifications', notificationRoutes);
 router.use('/focus', focusRoutes);
 router.use('/habits', habitRoutes);
 router.use('/notes', noteRoutes);
+router.use('/goals', goalRoutes);
 
 export default router;

@@ -304,6 +304,7 @@ export async function exportUserData(userId: string): Promise<AccountExportRespo
   const focusSessions = await prisma.focusSession.findMany({ where: { userId } });
   const habits = await prisma.habit.findMany({ where: { userId }, include: { logs: true } });
   const notes = await prisma.note.findMany({ where: { userId } });
+  const goals = await prisma.goal.findMany({ where: { userId }, include: { milestones: true } });
 
   return {
     user: toUserProfile(user),
@@ -401,6 +402,31 @@ export async function exportUserData(userId: string): Promise<AccountExportRespo
       entryDate: n.entryDate,
       createdAt: n.createdAt.toISOString(),
       updatedAt: n.updatedAt.toISOString(),
+    })),
+    goals: goals.map((g) => ({
+      id: g.id,
+      userId: g.userId,
+      title: g.title,
+      description: g.description,
+      category: g.category,
+      targetDate: g.targetDate?.toISOString() || null,
+      status: g.status as any,
+      color: g.color,
+      progressPercent: 0,
+      completedMilestones: 0,
+      totalMilestones: g.milestones?.length || 0,
+      milestones: (g.milestones || []).map((m) => ({
+        id: m.id,
+        goalId: m.goalId,
+        title: m.title,
+        isCompleted: m.isCompleted,
+        completedAt: m.completedAt?.toISOString() || null,
+        sortOrder: m.sortOrder,
+        createdAt: m.createdAt.toISOString(),
+        updatedAt: m.updatedAt.toISOString(),
+      })),
+      createdAt: g.createdAt.toISOString(),
+      updatedAt: g.updatedAt.toISOString(),
     })),
     preferences: (user.notificationPreferences as any) || DEFAULT_NOTIFICATION_PREFERENCES,
     exportedAt: new Date().toISOString(),

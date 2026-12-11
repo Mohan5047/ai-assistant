@@ -99,6 +99,13 @@ enum RecurrenceFrequency {
   MONTHLY
 }
 
+enum GoalStatus {
+  ACTIVE
+  COMPLETED
+  PAUSED
+  ARCHIVED
+}
+
 model User {
   id                      String                @id @default(uuid()) @db.Uuid
   email                   String                @unique
@@ -123,6 +130,7 @@ model User {
   habits                  Habit[]
   habitLogs               HabitLog[]
   notes                   Note[]
+  goals                   Goal[]
   auditEvents             AuditEvent[]
 
   @@map("users")
@@ -393,4 +401,39 @@ model Note {
   @@index([userId, isPinned, updatedAt])
   @@index([userId, category])
   @@map("notes")
+}
+
+model Goal {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @map("user_id") @db.Uuid
+  title       String
+  description String?
+  category    String          @default("Personal")
+  targetDate  DateTime?       @map("target_date")
+  status      GoalStatus      @default(ACTIVE)
+  color       String          @default("#4f46e5")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones  GoalMilestone[]
+
+  @@index([userId, status])
+  @@map("goals")
+}
+
+model GoalMilestone {
+  id          String    @id @default(uuid()) @db.Uuid
+  goalId      String    @map("goal_id") @db.Uuid
+  title       String
+  isCompleted Boolean   @default(false) @map("is_completed")
+  completedAt DateTime? @map("completed_at")
+  sortOrder   Int       @default(0) @map("sort_order")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  goal        Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, sortOrder])
+  @@map("goal_milestones")
 }

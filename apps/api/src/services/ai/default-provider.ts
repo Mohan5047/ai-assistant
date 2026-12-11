@@ -321,6 +321,33 @@ export class DefaultAiProvider implements AiProvider {
       };
     }
 
+    // 7f. Match: Create or list goals
+    const goalMatch = input.match(/^(?:set|create|add) (?:a )?goal(?:\s+to|\s*:)?\s+(.+)$/i);
+    if (goalMatch) {
+      const title = goalMatch[1]!.trim();
+      toolCalls.push({
+        id: crypto.randomUUID(),
+        name: 'create_goal',
+        arguments: { title, category: 'Personal' },
+      });
+      return {
+        reply: `Created your goal "${title}". Add milestones to track progress toward it!`,
+        toolCalls,
+      };
+    }
+
+    if (lower.includes('my goals') || lower === 'list goals') {
+      toolCalls.push({
+        id: crypto.randomUUID(),
+        name: 'list_goals',
+        arguments: {},
+      });
+      return {
+        reply: 'Here are your active goals and milestone progress:',
+        toolCalls,
+      };
+    }
+
     // 8. Match: Delete request -> Destructive action triggering confirmation
     const deleteMatch = input.match(/delete (?:the )?event (?:with id )?([a-f0-9-]+)/i);
     if (deleteMatch) {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { eventService, taskService, dashboardService, focusService, habitService, noteService } from '../index.js';
+import { eventService, taskService, dashboardService, focusService, habitService, noteService, goalService } from '../index.js';
 import { FocusMode, HabitFrequency, NoteCategory } from '@personal-ai-assistant/shared';
 import { createReminder } from '../../jobs/reminder.service.js';
 import { getPrismaClient } from '../../config/index.js';
@@ -201,6 +201,31 @@ export const AI_TOOLS: Record<string, ToolDefinition> = {
     description: 'Parse action items from a note and create tasks automatically',
     parameters: z.object({
       noteId: z.string().uuid(),
+    }),
+  },
+  create_goal: {
+    name: 'create_goal',
+    description: 'Create a long-term goal with optional initial milestones',
+    parameters: z.object({
+      title: z.string().min(1).max(160),
+      description: z.string().optional(),
+      category: z.string().optional(),
+      milestones: z.array(z.string()).optional(),
+    }),
+  },
+  list_goals: {
+    name: 'list_goals',
+    description: 'List user goals with progress percentages and milestones',
+    parameters: z.object({
+      status: z.enum(['ACTIVE', 'COMPLETED', 'PAUSED', 'ARCHIVED']).optional(),
+    }),
+  },
+  complete_milestone: {
+    name: 'complete_milestone',
+    description: 'Mark a milestone within a goal as completed',
+    parameters: z.object({
+      goalId: z.string().uuid(),
+      milestoneId: z.string().uuid(),
     }),
   },
 };
@@ -430,6 +455,25 @@ export async function executeToolCall(
       case 'extract_tasks_from_note': {
         const result = await noteService.extractActionItemsFromNote(userId, args.noteId);
         return { success: true, data: result };
+      }
+      case 'create_goal': {
+        const goal = await goalService.createGoal(userId, {
+          title: args.title,
+          description: args.description,
+          category: args.category,
+          milestones: (args.milestones || []).map((t: string) => ({ title: t })),
+        });
+        return { success: true, data: goal };
+      }
+      case 'list_goals': {
+        const goals = await goalService.listGoals(userId, { status: args.status });
+        return { success: true, data: goals };
+      }
+      case 'complete_milestone': {
+        const goal = await goalService.updateMilestone(userId, args.goalId, args.milestoneId, {
+          isCompleted: true,
+        });
+        return { success: true, data: goal };
       }
       default:
         return { success: false, error: `Unhandled tool ${toolName}` };

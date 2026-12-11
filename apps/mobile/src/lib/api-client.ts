@@ -44,6 +44,12 @@ import type {
   UpdateNoteRequest,
   NoteFilterQuery,
   ExtractTasksFromNoteResponse,
+  GoalResponse,
+  CreateGoalRequest,
+  UpdateGoalRequest,
+  CreateMilestoneRequest,
+  UpdateMilestoneRequest,
+  GoalFilterQuery,
 } from '@personal-ai-assistant/shared';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api';
@@ -269,6 +275,21 @@ class MobileApiClient {
     delete: (id: string) => this.delete<void>(`/notes/${id}`),
     extractTasks: (id: string) =>
       this.post<ExtractTasksFromNoteResponse>(`/notes/${id}/extract-tasks`),
+  };
+
+  // Goals & Milestones
+  goals = {
+    list: (params?: GoalFilterQuery) => this.get<GoalResponse[]>('/goals', { params }),
+    get: (id: string) => this.get<GoalResponse>(`/goals/${id}`),
+    create: (data: CreateGoalRequest) => this.post<GoalResponse>('/goals', data),
+    update: (id: string, data: UpdateGoalRequest) => this.patch<GoalResponse>(`/goals/${id}`, data),
+    delete: (id: string) => this.delete<void>(`/goals/${id}`),
+    addMilestone: (goalId: string, data: CreateMilestoneRequest) =>
+      this.post<GoalResponse>(`/goals/${goalId}/milestones`, data),
+    updateMilestone: (goalId: string, milestoneId: string, data: UpdateMilestoneRequest) =>
+      this.patch<GoalResponse>(`/goals/${goalId}/milestones/${milestoneId}`, data),
+    deleteMilestone: (goalId: string, milestoneId: string) =>
+      this.delete<GoalResponse>(`/goals/${goalId}/milestones/${milestoneId}`),
   };
 }
 

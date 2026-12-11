@@ -8,6 +8,7 @@ import { Calendar } from './pages/Calendar';
 import { Tasks } from './pages/Tasks';
 import { Habits } from './pages/Habits';
 import { Notes } from './pages/Notes';
+import { Goals } from './pages/Goals';
 import { Focus } from './pages/Focus';
 import { AiChat } from './pages/AiChat';
 import { Settings } from './pages/Settings';
@@ -77,6 +78,7 @@ export default function App() {
                 <Route path="/tasks" element={<Tasks />} />
                 <Route path="/habits" element={<Habits />} />
                 <Route path="/notes" element={<Notes />} />
+                <Route path="/goals" element={<Goals />} />
                 <Route path="/focus" element={<Focus />} />
                 <Route path="/ai" element={<AiChat />} />
                 <Route path="/settings" element={<Settings />} />
