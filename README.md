@@ -77,11 +77,11 @@ personal-ai-assistant/
 ├── apps/
 │   ├── api/                       # Express REST API, Prisma schema, background worker
 │   │   ├── prisma/
-│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, FocusSession, Habit, HabitLog, CalendarConnection, AiThread, Device, PasswordResetToken
+│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, FocusSession, Habit, HabitLog, Note, CalendarConnection, AiThread, Device, PasswordResetToken
 │   │   │   └── migrations/        # Immutable SQL migrations
 │   │   ├── src/
 │   │   │   ├── config/            # Environment validation (Zod) & Prisma singleton
-│   │   │   ├── controllers/       # HTTP controllers (auth, events, tasks, focus, habits, dashboard, ai, calendar, notifications)
+│   │   │   ├── controllers/       # HTTP controllers (auth, events, tasks, focus, habits, notes, dashboard, ai, calendar, notifications)
 │   │   │   ├── middleware/        # Authentication, Zod validation, error handler, rate limit
 │   │   │   ├── routes/            # REST route definitions
 │   │   │   ├── services/          # Core business logic:
@@ -92,11 +92,12 @@ personal-ai-assistant/
 │   │   │   │   ├── task.service.ts
 │   │   │   │   ├── focus.service.ts
 │   │   │   │   ├── habit.service.ts
+│   │   │   │   ├── note.service.ts
 │   │   │   │   ├── notification.service.ts
 │   │   │   │   └── dashboard.service.ts
 │   │   │   ├── jobs/              # BullMQ queue definitions, push service, email service
 │   │   │   ├── utils/             # AES-256 encryption, logger, JWT, async wrapper
-│   │   │   ├── tests/             # 12 test suites (73 unit & integration tests)
+│   │   │   ├── tests/             # 13 test suites (78 unit & integration tests)
 │   │   │   ├── app.ts             # Express app setup & middleware pipeline
 │   │   │   ├── server.ts          # Main HTTP server entrypoint
 │   │   │   └── worker.ts          # Standalone BullMQ worker entrypoint
@@ -330,3 +331,8 @@ npx eas-cli build --profile preview --platform all
 | `DELETE` | `/api/habits/:id` | Delete a habit and its logs | Yes |
 | `POST` | `/api/habits/:id/check-in` | Check in a habit for today or a specific date | Yes |
 | `DELETE` | `/api/habits/:id/check-in` | Undo a habit check-in | Yes |
+| `GET` | `/api/notes` | List pinned/categorized notes and journal entries | Yes |
+| `POST` | `/api/notes` | Create a quick note or journal entry | Yes |
+| `PATCH` | `/api/notes/:id` | Update, pin, or tag a note | Yes |
+| `DELETE` | `/api/notes/:id` | Delete a note | Yes |
+| `POST` | `/api/notes/:id/extract-tasks` | Extract checklist/TODO lines into real user tasks | Yes |

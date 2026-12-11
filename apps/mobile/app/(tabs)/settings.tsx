@@ -136,6 +136,24 @@ export default function SettingsScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[styles.menuItem, { borderBottomColor: colors.border }]}
+            onPress={() => router.push('/notes')}
+          >
+            <View style={styles.menuItemLeft}>
+              <View style={[styles.iconWrap, { backgroundColor: '#E0F2FE' }]}>
+                <Ionicons name="document-text-outline" size={20} color="#0284C7" />
+              </View>
+              <View>
+                <Text style={[styles.menuItemTitle, { color: colors.text }]}>Notes & Journal</Text>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+                  Quick notes, tags & task extraction
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={styles.menuItem}
             onPress={() => router.push('/notifications')}
           >

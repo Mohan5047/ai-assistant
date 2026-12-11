@@ -39,6 +39,11 @@ import type {
   UpdateHabitRequest,
   CheckInHabitRequest,
   HabitFilterQuery,
+  NoteResponse,
+  CreateNoteRequest,
+  UpdateNoteRequest,
+  NoteFilterQuery,
+  ExtractTasksFromNoteResponse,
 } from '@personal-ai-assistant/shared';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api';
@@ -252,6 +257,18 @@ class MobileApiClient {
       this.post<HabitResponse>(`/habits/${id}/check-in`, data || {}),
     undoCheckIn: (id: string, date?: string) =>
       this.delete<HabitResponse>(`/habits/${id}/check-in`, { params: { date } }),
+  };
+
+  // Quick Notes & Journal
+  notes = {
+    list: (params?: NoteFilterQuery) =>
+      this.request<PaginatedResponse<NoteResponse>>('/notes', { params }),
+    get: (id: string) => this.get<NoteResponse>(`/notes/${id}`),
+    create: (data: CreateNoteRequest) => this.post<NoteResponse>('/notes', data),
+    update: (id: string, data: UpdateNoteRequest) => this.patch<NoteResponse>(`/notes/${id}`, data),
+    delete: (id: string) => this.delete<void>(`/notes/${id}`),
+    extractTasks: (id: string) =>
+      this.post<ExtractTasksFromNoteResponse>(`/notes/${id}/extract-tasks`),
   };
 }
 

@@ -8,3 +8,4 @@ export * as calendarService from './calendar/google-calendar.service.js';
 export * as notificationService from './notification.service.js';
 export * as focusService from './focus.service.js';
 export * as habitService from './habit.service.js';
+export * as noteService from './note.service.js';

@@ -7,3 +7,4 @@ export * as calendarController from './calendar.controller.js';
 export * as notificationController from './notification.controller.js';
 export * as focusController from './focus.controller.js';
 export * as habitController from './habit.controller.js';
+export * as noteController from './note.controller.js';

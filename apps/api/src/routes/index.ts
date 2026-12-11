@@ -9,6 +9,7 @@ import calendarRoutes from './calendar.routes.js';
 import notificationRoutes from './notification.routes.js';
 import focusRoutes from './focus.routes.js';
 import habitRoutes from './habit.routes.js';
+import noteRoutes from './note.routes.js';
 
 const router = Router();
 
@@ -22,5 +23,6 @@ router.use('/calendar', calendarRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/focus', focusRoutes);
 router.use('/habits', habitRoutes);
+router.use('/notes', noteRoutes);
 
 export default router;

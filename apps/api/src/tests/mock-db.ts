@@ -159,6 +159,20 @@ export interface MockHabitLogRecord {
   createdAt: Date;
 }
 
+export interface MockNoteRecord {
+  id: string;
+  userId: string;
+  title: string;
+  content: string;
+  category: 'GENERAL' | 'JOURNAL' | 'IDEA' | 'MEETING';
+  tags: string[];
+  isPinned: boolean;
+  mood: string | null;
+  entryDate: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export function createMockPrismaClient(): PrismaClient {
   const users: MockUserRecord[] = [];
   const events: MockEventRecord[] = [];
@@ -172,6 +186,7 @@ export function createMockPrismaClient(): PrismaClient {
   const focusSessions: MockFocusSessionRecord[] = [];
   const habits: MockHabitRecord[] = [];
   const habitLogs: MockHabitLogRecord[] = [];
+  const notes: MockNoteRecord[] = [];
 
   const mockClient = {
     $connect: async () => {},
@@ -238,6 +253,7 @@ export function createMockPrismaClient(): PrismaClient {
         for (let i = focusSessions.length - 1; i >= 0; i--) if (focusSessions[i]!.userId === where.id) focusSessions.splice(i, 1);
         for (let i = habits.length - 1; i >= 0; i--) if (habits[i]!.userId === where.id) habits.splice(i, 1);
         for (let i = habitLogs.length - 1; i >= 0; i--) if (habitLogs[i]!.userId === where.id) habitLogs.splice(i, 1);
+        for (let i = notes.length - 1; i >= 0; i--) if (notes[i]!.userId === where.id) notes.splice(i, 1);
         return deleted;
       },
     },
@@ -982,6 +998,85 @@ export function createMockPrismaClient(): PrismaClient {
       },
     },
 
+    note: {
+      create: async ({ data }: { data: any }) => {
+        const rec: MockNoteRecord = {
+          id: data.id || crypto.randomUUID(),
+          userId: data.userId,
+          title: data.title,
+          content: data.content,
+          category: data.category || 'GENERAL',
+          tags: Array.isArray(data.tags) ? data.tags : [],
+          isPinned: data.isPinned ?? false,
+          mood: data.mood ?? null,
+          entryDate: data.entryDate ?? null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        notes.push(rec);
+        return rec;
+      },
+      findFirst: async ({ where = {} }: { where?: any }) => {
+        return notes.find((n) => {
+          if (where.id && n.id !== where.id) return false;
+          if (where.userId && n.userId !== where.userId) return false;
+          return true;
+        }) || null;
+      },
+      findMany: async ({
+        where = {},
+        skip = 0,
+        take = 30,
+      }: {
+        where?: any;
+        skip?: number;
+        take?: number;
+      }) => {
+        const filtered = notes.filter((n) => {
+          if (where.userId && n.userId !== where.userId) return false;
+          if (where.category && n.category !== where.category) return false;
+          if (where.isPinned !== undefined && n.isPinned !== where.isPinned) return false;
+          if (where.tags?.has && !n.tags.includes(where.tags.has)) return false;
+          if (where.OR && Array.isArray(where.OR)) {
+            const matched = where.OR.some((clause: any) => {
+              if (clause.title?.contains) {
+                return n.title.toLowerCase().includes(clause.title.contains.toLowerCase());
+              }
+              if (clause.content?.contains) {
+                return n.content.toLowerCase().includes(clause.content.contains.toLowerCase());
+              }
+              return false;
+            });
+            if (!matched) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+          return b.updatedAt.getTime() - a.updatedAt.getTime();
+        });
+
+        return filtered.slice(skip, skip + take);
+      },
+      count: async ({ where = {} }: { where?: any }) => {
+        const list = await mockClient.note.findMany({ where, skip: 0, take: 999999 });
+        return list.length;
+      },
+      update: async ({ where, data }: { where: { id: string }; data: any }) => {
+        const idx = notes.findIndex((n) => n.id === where.id);
+        if (idx === -1) throw new Error('Note not found');
+        const updated = { ...notes[idx]!, ...data, updatedAt: new Date() };
+        notes[idx] = updated;
+        return updated;
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const idx = notes.findIndex((n) => n.id === where.id);
+        if (idx === -1) throw new Error('Note not found');
+        return notes.splice(idx, 1)[0]!;
+      },
+    },
+
     __clearAll: () => {
       users.length = 0;
       events.length = 0;
@@ -995,6 +1090,7 @@ export function createMockPrismaClient(): PrismaClient {
       focusSessions.length = 0;
       habits.length = 0;
       habitLogs.length = 0;
+      notes.length = 0;
     },
   };
 

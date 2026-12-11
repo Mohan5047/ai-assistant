@@ -251,6 +251,43 @@ export class DefaultAiProvider implements AiProvider {
       };
     }
 
+    // 7e. Match: Save note or journal entry
+    const noteMatch = input.match(/^(?:save|create|add|write) (?:a )?(journal entry|note)(?:\s*:\s*|\s+about\s+)(.+)$/i);
+    if (noteMatch) {
+      const isJournal = noteMatch[1]!.toLowerCase().includes('journal');
+      const content = noteMatch[2]!.trim();
+      const title = isJournal
+        ? `Journal (${userNow.toISOString().slice(0, 10)})`
+        : content.slice(0, 48);
+
+      toolCalls.push({
+        id: crypto.randomUUID(),
+        name: 'create_note',
+        arguments: {
+          title,
+          content,
+          category: isJournal ? 'JOURNAL' : 'GENERAL',
+          tags: isJournal ? ['journal'] : [],
+        },
+      });
+      return {
+        reply: `Saved your ${isJournal ? 'journal entry' : 'note'}: "${title}".`,
+        toolCalls,
+      };
+    }
+
+    if (lower.includes('my notes') || lower === 'list notes' || lower.includes('journal entries')) {
+      toolCalls.push({
+        id: crypto.randomUUID(),
+        name: 'list_notes',
+        arguments: lower.includes('journal') ? { category: 'JOURNAL' } : {},
+      });
+      return {
+        reply: 'Here are your saved notes and journal entries:',
+        toolCalls,
+      };
+    }
+
     // 8. Match: Delete request -> Destructive action triggering confirmation
     const deleteMatch = input.match(/delete (?:the )?event (?:with id )?([a-f0-9-]+)/i);
     if (deleteMatch) {

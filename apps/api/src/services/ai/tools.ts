@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { eventService, taskService, dashboardService, focusService, habitService } from '../index.js';
-import { FocusMode, HabitFrequency } from '@personal-ai-assistant/shared';
+import { eventService, taskService, dashboardService, focusService, habitService, noteService } from '../index.js';
+import { FocusMode, HabitFrequency, NoteCategory } from '@personal-ai-assistant/shared';
 import { createReminder } from '../../jobs/reminder.service.js';
 import { getPrismaClient } from '../../config/index.js';
 import { logger } from '../../utils/index.js';
@@ -169,6 +169,33 @@ export const AI_TOOLS: Record<string, ToolDefinition> = {
     parameters: z.object({
       habitId: z.string().uuid(),
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    }),
+  },
+  create_note: {
+    name: 'create_note',
+    description: 'Create a quick note or daily journal entry with optional tags and category',
+    parameters: z.object({
+      title: z.string().min(1).max(200),
+      content: z.string().min(1).max(20000),
+      category: z.enum(['GENERAL', 'JOURNAL', 'IDEA', 'MEETING']).default('GENERAL'),
+      tags: z.array(z.string()).optional(),
+      mood: z.string().optional(),
+    }),
+  },
+  list_notes: {
+    name: 'list_notes',
+    description: 'Search or list saved notes and journal entries',
+    parameters: z.object({
+      category: z.enum(['GENERAL', 'JOURNAL', 'IDEA', 'MEETING']).optional(),
+      search: z.string().optional(),
+      pinnedOnly: z.boolean().optional(),
+    }),
+  },
+  extract_tasks_from_note: {
+    name: 'extract_tasks_from_note',
+    description: 'Parse action items from a note and create tasks automatically',
+    parameters: z.object({
+      noteId: z.string().uuid(),
     }),
   },
 };
@@ -374,6 +401,30 @@ export async function executeToolCall(
           user?.timezone || 'UTC'
         );
         return { success: true, data: habit };
+      }
+      case 'create_note': {
+        const note = await noteService.createNote(userId, {
+          title: args.title,
+          content: args.content,
+          category: args.category as NoteCategory,
+          tags: args.tags,
+          mood: args.mood,
+        });
+        return { success: true, data: note };
+      }
+      case 'list_notes': {
+        const result = await noteService.listNotes(userId, {
+          category: args.category as NoteCategory | undefined,
+          search: args.search,
+          pinnedOnly: args.pinnedOnly,
+          page: 1,
+          limit: 20,
+        });
+        return { success: true, data: result.notes };
+      }
+      case 'extract_tasks_from_note': {
+        const result = await noteService.extractActionItemsFromNote(userId, args.noteId);
+        return { success: true, data: result };
       }
       default:
         return { success: false, error: `Unhandled tool ${toolName}` };

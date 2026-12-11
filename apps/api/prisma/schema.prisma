@@ -85,6 +85,13 @@ enum HabitFrequency {
   WEEKLY
 }
 
+enum NoteCategory {
+  GENERAL
+  JOURNAL
+  IDEA
+  MEETING
+}
+
 model User {
   id                      String                @id @default(uuid()) @db.Uuid
   email                   String                @unique
@@ -108,6 +115,7 @@ model User {
   focusSessions           FocusSession[]
   habits                  Habit[]
   habitLogs               HabitLog[]
+  notes                   Note[]
   auditEvents             AuditEvent[]
 
   @@map("users")
@@ -348,4 +356,24 @@ model HabitLog {
   @@unique([habitId, completedDate])
   @@index([userId, completedDate])
   @@map("habit_logs")
+}
+
+model Note {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  title      String
+  content    String
+  category   NoteCategory @default(GENERAL)
+  tags       String[]     @default([])
+  isPinned   Boolean      @default(false) @map("is_pinned")
+  mood       String?
+  entryDate  String?      @map("entry_date")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isPinned, updatedAt])
+  @@index([userId, category])
+  @@map("notes")
 }
