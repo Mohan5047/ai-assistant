@@ -1,3 +1,5 @@
+import type { RecurrenceFrequency } from './recurrence.types.js';
+
 export enum EventStatus {
   CONFIRMED = 'CONFIRMED',
   TENTATIVE = 'TENTATIVE',
@@ -33,6 +35,10 @@ export interface EventResponse {
   calendarId: string | null;
   syncStatus: SyncStatus;
   lastSyncedAt: string | null;
+  recurrenceFrequency?: RecurrenceFrequency;
+  recurrenceInterval?: number;
+  recurrenceEndDate?: string | null;
+  recurrenceSeriesId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -46,6 +52,10 @@ export interface CreateEventRequest {
   timezone: string;
   isAllDay?: boolean;
   status?: EventStatus;
+  recurrenceFrequency?: RecurrenceFrequency;
+  recurrenceInterval?: number;
+  recurrenceCount?: number;
+  recurrenceEndDate?: string | null;
 }
 
 export interface UpdateEventRequest {
@@ -57,4 +67,7 @@ export interface UpdateEventRequest {
   timezone?: string;
   isAllDay?: boolean;
   status?: EventStatus;
+  recurrenceFrequency?: RecurrenceFrequency;
+  recurrenceInterval?: number;
+  recurrenceEndDate?: string | null;
 }

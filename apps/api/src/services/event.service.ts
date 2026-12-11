@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import { getPrismaClient } from '../config/index.js';
 import { AppError } from '../middleware/index.js';
-import { HTTP_STATUS } from '@personal-ai-assistant/shared';
+import { HTTP_STATUS, RecurrenceFrequency } from '@personal-ai-assistant/shared';
 import type { EventResponse } from '@personal-ai-assistant/shared';
 import type { Event } from '@prisma/client';
+import { generateEventOccurrenceStarts } from './recurrence.util.js';
 
 function toEventResponse(event: Event): EventResponse {
   return {
@@ -21,6 +23,10 @@ function toEventResponse(event: Event): EventResponse {
     calendarId: event.calendarId,
     syncStatus: event.syncStatus as unknown as EventResponse['syncStatus'],
     lastSyncedAt: event.lastSyncedAt?.toISOString() ?? null,
+    recurrenceFrequency: (event.recurrenceFrequency || 'NONE') as unknown as RecurrenceFrequency,
+    recurrenceInterval: event.recurrenceInterval ?? 1,
+    recurrenceEndDate: event.recurrenceEndDate?.toISOString() ?? null,
+    recurrenceSeriesId: event.recurrenceSeriesId ?? null,
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };
@@ -37,27 +43,57 @@ export async function createEvent(
     timezone: string;
     isAllDay?: boolean;
     status?: 'CONFIRMED' | 'TENTATIVE' | 'CANCELLED';
+    recurrenceFrequency?: RecurrenceFrequency | 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+    recurrenceInterval?: number;
+    recurrenceCount?: number;
+    recurrenceEndDate?: string | null;
   }
 ): Promise<EventResponse> {
   const prisma = getPrismaClient();
 
-  const event = await prisma.event.create({
-    data: {
-      userId,
-      title: data.title,
-      description: data.description ?? null,
-      location: data.location ?? null,
-      startTime: new Date(data.startTime),
-      endTime: new Date(data.endTime),
-      timezone: data.timezone,
-      isAllDay: data.isAllDay ?? false,
-      status: data.status ?? 'CONFIRMED',
-      source: 'MANUAL',
-      syncStatus: 'NOT_APPLICABLE',
-    },
-  });
+  const frequency = data.recurrenceFrequency || 'NONE';
+  const interval = data.recurrenceInterval ?? 1;
+  const endDate = data.recurrenceEndDate ? new Date(data.recurrenceEndDate) : null;
+  const start = new Date(data.startTime);
+  const end = new Date(data.endTime);
+  const durationMs = Math.max(0, end.getTime() - start.getTime());
 
-  return toEventResponse(event);
+  const starts = generateEventOccurrenceStarts(
+    start,
+    frequency,
+    interval,
+    data.recurrenceCount,
+    endDate
+  );
+
+  const seriesId = frequency !== 'NONE' ? crypto.randomUUID() : null;
+
+  let firstCreated: Event | null = null;
+  for (const occStart of starts) {
+    const occEnd = new Date(occStart.getTime() + durationMs);
+    const created = await prisma.event.create({
+      data: {
+        userId,
+        title: data.title,
+        description: data.description ?? null,
+        location: data.location ?? null,
+        startTime: occStart,
+        endTime: occEnd,
+        timezone: data.timezone,
+        isAllDay: data.isAllDay ?? false,
+        status: data.status ?? 'CONFIRMED',
+        source: 'MANUAL',
+        syncStatus: 'NOT_APPLICABLE',
+        recurrenceFrequency: frequency,
+        recurrenceInterval: interval,
+        recurrenceEndDate: endDate,
+        recurrenceSeriesId: seriesId,
+      },
+    });
+    if (!firstCreated) firstCreated = created;
+  }
+
+  return toEventResponse(firstCreated!);
 }
 
 export async function getEventById(
@@ -191,7 +227,8 @@ export async function updateEvent(
 
 export async function deleteEvent(
   userId: string,
-  eventId: string
+  eventId: string,
+  scope: 'single' | 'series' = 'single'
 ): Promise<void> {
   const prisma = getPrismaClient();
 
@@ -201,6 +238,16 @@ export async function deleteEvent(
 
   if (!existing) {
     throw new AppError(HTTP_STATUS.NOT_FOUND, 'EVENT_NOT_FOUND', 'Event not found');
+  }
+
+  if (scope === 'series' && existing.recurrenceSeriesId) {
+    await prisma.event.deleteMany({
+      where: {
+        userId,
+        recurrenceSeriesId: existing.recurrenceSeriesId,
+      },
+    });
+    return;
   }
 
   await prisma.event.delete({ where: { id: eventId } });

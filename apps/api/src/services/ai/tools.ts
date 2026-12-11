@@ -40,6 +40,9 @@ export const AI_TOOLS: Record<string, ToolDefinition> = {
       description: z.string().optional(),
       location: z.string().optional(),
       isAllDay: z.boolean().optional(),
+      recurrenceFrequency: z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']).optional(),
+      recurrenceInterval: z.number().int().min(1).max(30).optional(),
+      recurrenceCount: z.number().int().min(1).max(30).optional(),
     }),
   },
   update_event: {
@@ -80,6 +83,8 @@ export const AI_TOOLS: Record<string, ToolDefinition> = {
       priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
       dueDate: z.string().datetime().optional(),
       timezone: z.string().optional(),
+      recurrenceFrequency: z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']).optional(),
+      recurrenceInterval: z.number().int().min(1).max(30).optional(),
     }),
   },
   update_task: {

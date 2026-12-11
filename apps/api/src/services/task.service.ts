@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import { getPrismaClient } from '../config/index.js';
 import { AppError } from '../middleware/index.js';
-import { HTTP_STATUS } from '@personal-ai-assistant/shared';
+import { HTTP_STATUS, RecurrenceFrequency } from '@personal-ai-assistant/shared';
 import type { TaskResponse, TaskStatus, TaskPriority } from '@personal-ai-assistant/shared';
 import type { Task } from '@prisma/client';
+import { addRecurrenceStep } from './recurrence.util.js';
 
 function toTaskResponse(task: Task): TaskResponse {
   return {
@@ -18,6 +20,10 @@ function toTaskResponse(task: Task): TaskResponse {
     timezone: task.timezone,
     eventId: task.eventId,
     completedAt: task.completedAt?.toISOString() ?? null,
+    recurrenceFrequency: (task.recurrenceFrequency || 'NONE') as unknown as RecurrenceFrequency,
+    recurrenceInterval: task.recurrenceInterval ?? 1,
+    recurrenceEndDate: task.recurrenceEndDate?.toISOString() ?? null,
+    recurrenceSeriesId: task.recurrenceSeriesId ?? null,
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
   };
@@ -35,6 +41,9 @@ export async function createTask(
     scheduledEnd?: string | null;
     timezone?: string;
     eventId?: string | null;
+    recurrenceFrequency?: RecurrenceFrequency | 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+    recurrenceInterval?: number;
+    recurrenceEndDate?: string | null;
   }
 ): Promise<TaskResponse> {
   const prisma = getPrismaClient();
@@ -49,6 +58,9 @@ export async function createTask(
     }
   }
 
+  const frequency = data.recurrenceFrequency || 'NONE';
+  const seriesId = frequency !== 'NONE' ? crypto.randomUUID() : null;
+
   const task = await prisma.task.create({
     data: {
       userId,
@@ -62,6 +74,10 @@ export async function createTask(
       timezone: data.timezone ?? 'UTC',
       eventId: data.eventId ?? null,
       completedAt: data.status === 'DONE' ? new Date() : null,
+      recurrenceFrequency: frequency,
+      recurrenceInterval: data.recurrenceInterval ?? 1,
+      recurrenceEndDate: data.recurrenceEndDate ? new Date(data.recurrenceEndDate) : null,
+      recurrenceSeriesId: seriesId,
     },
   });
 
@@ -152,6 +168,9 @@ export async function updateTask(
     scheduledEnd?: string | null;
     timezone?: string;
     eventId?: string | null;
+    recurrenceFrequency?: RecurrenceFrequency | 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+    recurrenceInterval?: number;
+    recurrenceEndDate?: string | null;
   }
 ): Promise<TaskResponse> {
   const prisma = getPrismaClient();
@@ -196,11 +215,60 @@ export async function updateTask(
   }
   if (data.timezone !== undefined) updateData.timezone = data.timezone;
   if (data.eventId !== undefined) updateData.eventId = data.eventId;
+  if (data.recurrenceFrequency !== undefined) {
+    updateData.recurrenceFrequency = data.recurrenceFrequency;
+    if (data.recurrenceFrequency !== 'NONE' && !existing.recurrenceSeriesId) {
+      updateData.recurrenceSeriesId = crypto.randomUUID();
+    }
+  }
+  if (data.recurrenceInterval !== undefined) updateData.recurrenceInterval = data.recurrenceInterval;
+  if (data.recurrenceEndDate !== undefined) {
+    updateData.recurrenceEndDate = data.recurrenceEndDate ? new Date(data.recurrenceEndDate) : null;
+  }
 
   const updated = await prisma.task.update({
     where: { id: taskId },
     data: updateData,
   });
+
+  // Auto-rollover recurring task when transitioned to DONE
+  const transitionedToDone = data.status === 'DONE' && existing.status !== 'DONE';
+  const freq = updated.recurrenceFrequency;
+  if (transitionedToDone && freq && freq !== 'NONE') {
+    const anchor = existing.dueDate || new Date();
+    const nextDue = addRecurrenceStep(anchor, freq, updated.recurrenceInterval || 1);
+    const withinEndDate = !updated.recurrenceEndDate || nextDue <= updated.recurrenceEndDate;
+
+    if (withinEndDate) {
+      const seriesId = updated.recurrenceSeriesId || crypto.randomUUID();
+      const existingNext = await prisma.task.findFirst({
+        where: {
+          userId,
+          recurrenceSeriesId: seriesId,
+          status: { in: ['TODO', 'IN_PROGRESS'] },
+          dueDate: { gt: anchor },
+        },
+      });
+
+      if (!existingNext) {
+        await prisma.task.create({
+          data: {
+            userId,
+            title: updated.title,
+            description: updated.description,
+            priority: updated.priority,
+            status: 'TODO',
+            dueDate: nextDue,
+            timezone: updated.timezone,
+            recurrenceFrequency: freq,
+            recurrenceInterval: updated.recurrenceInterval,
+            recurrenceEndDate: updated.recurrenceEndDate,
+            recurrenceSeriesId: seriesId,
+          },
+        });
+      }
+    }
+  }
 
   return toTaskResponse(updated);
 }

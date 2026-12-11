@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { TaskStatus, TaskPriority, type TaskResponse, type CreateTaskRequest } from '@personal-ai-assistant/shared';
+import { TaskStatus, TaskPriority, RecurrenceFrequency, type TaskResponse, type CreateTaskRequest } from '@personal-ai-assistant/shared';
 import { Modal } from '../ui/Modal';
 import { Input, Textarea, Select } from '../ui/Input';
 import { Button } from '../ui/Button';
@@ -25,6 +25,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [priority, setPriority] = useState<TaskPriority>(TaskPriority.MEDIUM);
   const [dueDate, setDueDate] = useState('');
   const [dueTime, setDueTime] = useState('');
+  const [recurrenceFrequency, setRecurrenceFrequency] = useState<RecurrenceFrequency>(
+    RecurrenceFrequency.NONE
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +45,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         setDueDate('');
         setDueTime('');
       }
+      setRecurrenceFrequency(taskToEdit.recurrenceFrequency || RecurrenceFrequency.NONE);
     } else {
       setTitle('');
       setDescription('');
@@ -49,6 +53,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       setPriority(TaskPriority.MEDIUM);
       setDueDate('');
       setDueTime('');
+      setRecurrenceFrequency(RecurrenceFrequency.NONE);
     }
     setError(null);
   }, [taskToEdit, isOpen]);
@@ -76,6 +81,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         status,
         priority,
         dueDate: dueIso,
+        recurrenceFrequency,
       });
 
       onClose();
@@ -157,6 +163,18 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             disabled={!dueDate}
           />
         </div>
+
+        <Select
+          label="Repeat (Auto-schedules next occurrence on completion)"
+          value={recurrenceFrequency}
+          onChange={(e) => setRecurrenceFrequency(e.target.value as RecurrenceFrequency)}
+          options={[
+            { value: RecurrenceFrequency.NONE, label: 'Does not repeat' },
+            { value: RecurrenceFrequency.DAILY, label: 'Daily' },
+            { value: RecurrenceFrequency.WEEKLY, label: 'Weekly' },
+            { value: RecurrenceFrequency.MONTHLY, label: 'Monthly' },
+          ]}
+        />
 
         <Textarea
           label="Description"

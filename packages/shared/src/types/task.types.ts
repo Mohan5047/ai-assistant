@@ -1,3 +1,5 @@
+import type { RecurrenceFrequency } from './recurrence.types.js';
+
 export enum TaskPriority {
   LOW = 'LOW',
   MEDIUM = 'MEDIUM',
@@ -25,6 +27,10 @@ export interface TaskResponse {
   timezone: string;
   eventId: string | null;
   completedAt: string | null;
+  recurrenceFrequency?: RecurrenceFrequency;
+  recurrenceInterval?: number;
+  recurrenceEndDate?: string | null;
+  recurrenceSeriesId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,6 +45,9 @@ export interface CreateTaskRequest {
   scheduledEnd?: string;
   timezone?: string;
   eventId?: string;
+  recurrenceFrequency?: RecurrenceFrequency;
+  recurrenceInterval?: number;
+  recurrenceEndDate?: string | null;
 }
 
 export interface UpdateTaskRequest {
@@ -51,6 +60,9 @@ export interface UpdateTaskRequest {
   scheduledEnd?: string | null;
   timezone?: string;
   eventId?: string | null;
+  recurrenceFrequency?: RecurrenceFrequency;
+  recurrenceInterval?: number;
+  recurrenceEndDate?: string | null;
 }
 
 export interface TaskFilterQuery {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import type { EventResponse, CreateEventRequest } from '@personal-ai-assistant/shared';
+import { RecurrenceFrequency, type EventResponse, type CreateEventRequest } from '@personal-ai-assistant/shared';
 import { Modal } from '../ui/Modal';
-import { Input, Textarea } from '../ui/Input';
+import { Input, Textarea, Select } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { useAuth } from '../../context/AuthContext';
 
@@ -32,6 +32,10 @@ export const EventModal: React.FC<EventModalProps> = ({
   const [endTime, setEndTime] = useState('10:00');
   const [isAllDay, setIsAllDay] = useState(false);
   const [timezone, setTimezone] = useState(user?.timezone || 'UTC');
+  const [recurrenceFrequency, setRecurrenceFrequency] = useState<RecurrenceFrequency>(
+    RecurrenceFrequency.NONE
+  );
+  const [recurrenceCount, setRecurrenceCount] = useState<number>(4);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +52,7 @@ export const EventModal: React.FC<EventModalProps> = ({
       setEndTime(e.toTimeString().slice(0, 5));
       setIsAllDay(eventToEdit.isAllDay);
       setTimezone(eventToEdit.timezone);
+      setRecurrenceFrequency(eventToEdit.recurrenceFrequency || RecurrenceFrequency.NONE);
     } else {
       const baseDate = initialDate || new Date();
       const dateStr = baseDate.toISOString().split('T')[0] || '';
@@ -60,6 +65,8 @@ export const EventModal: React.FC<EventModalProps> = ({
       setEndTime('10:00');
       setIsAllDay(false);
       setTimezone(user?.timezone || 'UTC');
+      setRecurrenceFrequency(RecurrenceFrequency.NONE);
+      setRecurrenceCount(4);
     }
     setError(null);
   }, [eventToEdit, isOpen, initialDate, user]);
@@ -97,6 +104,10 @@ export const EventModal: React.FC<EventModalProps> = ({
         endTime: endIso,
         timezone,
         isAllDay,
+        recurrenceFrequency,
+        ...(recurrenceFrequency !== RecurrenceFrequency.NONE && !eventToEdit
+          ? { recurrenceCount }
+          : {}),
       });
 
       onClose();
@@ -193,6 +204,32 @@ export const EventModal: React.FC<EventModalProps> = ({
           onChange={(e) => setLocation(e.target.value)}
           placeholder="e.g. Conference Room A / Zoom"
         />
+
+        {!eventToEdit && (
+          <div style={{ display: 'grid', gridTemplateColumns: recurrenceFrequency !== RecurrenceFrequency.NONE ? '2fr 1fr' : '1fr', gap: '12px' }}>
+            <Select
+              label="Repeat Schedule"
+              value={recurrenceFrequency}
+              onChange={(e) => setRecurrenceFrequency(e.target.value as RecurrenceFrequency)}
+              options={[
+                { value: RecurrenceFrequency.NONE, label: 'Does not repeat' },
+                { value: RecurrenceFrequency.DAILY, label: 'Daily' },
+                { value: RecurrenceFrequency.WEEKLY, label: 'Weekly' },
+                { value: RecurrenceFrequency.MONTHLY, label: 'Monthly' },
+              ]}
+            />
+            {recurrenceFrequency !== RecurrenceFrequency.NONE && (
+              <Input
+                label="Occurrences"
+                type="number"
+                min={1}
+                max={30}
+                value={recurrenceCount}
+                onChange={(e) => setRecurrenceCount(Math.max(1, Math.min(30, Number(e.target.value) || 4)))}
+              />
+            )}
+          </div>
+        )}
 
         <Textarea
           label="Description"

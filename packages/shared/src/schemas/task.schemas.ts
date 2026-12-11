@@ -11,6 +11,9 @@ export const createTaskSchema = z
     scheduledEnd: z.string().datetime().optional().nullable(),
     timezone: z.string().default('UTC'),
     eventId: z.string().uuid().optional().nullable(),
+    recurrenceFrequency: z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']).default('NONE'),
+    recurrenceInterval: z.coerce.number().int().min(1).max(30).default(1),
+    recurrenceEndDate: z.string().datetime().optional().nullable(),
   })
   .refine(
     (data) => {
@@ -36,6 +39,9 @@ export const updateTaskSchema = z
     scheduledEnd: z.string().datetime().nullable().optional(),
     timezone: z.string().optional(),
     eventId: z.string().uuid().nullable().optional(),
+    recurrenceFrequency: z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']).optional(),
+    recurrenceInterval: z.coerce.number().int().min(1).max(30).optional(),
+    recurrenceEndDate: z.string().datetime().nullable().optional(),
   })
   .refine(
     (data) => {

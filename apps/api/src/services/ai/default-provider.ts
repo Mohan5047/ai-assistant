@@ -87,6 +87,39 @@ export class DefaultAiProvider implements AiProvider {
       };
     }
 
+    // 3b. Match: "Schedule a weekly/daily/monthly [title] ..."
+    const recurringEventMatch = input.match(
+      /schedule (?:a |an )?(daily|weekly|monthly) (.+?)(?: for (\d+) times)?$/i
+    );
+    if (recurringEventMatch) {
+      const freq = recurringEventMatch[1]!.toUpperCase() as 'DAILY' | 'WEEKLY' | 'MONTHLY';
+      const title = recurringEventMatch[2]!.trim();
+      const count = recurringEventMatch[3] ? Math.min(30, parseInt(recurringEventMatch[3], 10)) : undefined;
+
+      const start = new Date(tomorrow);
+      start.setHours(9, 0, 0, 0);
+      const end = new Date(start);
+      end.setHours(10, 0, 0, 0);
+
+      toolCalls.push({
+        id: crypto.randomUUID(),
+        name: 'create_event',
+        arguments: {
+          title,
+          startTime: start.toISOString(),
+          endTime: end.toISOString(),
+          timezone: userContext.timezone,
+          recurrenceFrequency: freq,
+          ...(count ? { recurrenceCount: count } : {}),
+        },
+      });
+
+      return {
+        reply: `Scheduled recurring ${freq.toLowerCase()} event "${title}" starting tomorrow at 9:00 AM.`,
+        toolCalls,
+      };
+    }
+
     // 4. Match: "Create a task to [title] by [day]"
     const taskMatch = input.match(/create (?:a )?task (?:to )?(.+?)(?: by (friday|tomorrow|next monday))?$/i);
     if (taskMatch) {

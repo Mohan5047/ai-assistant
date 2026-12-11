@@ -5,10 +5,11 @@ import {
   StyleSheet,
   ScrollView,
   Switch,
-  Alert,
+  TouchableOpacity,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { RecurrenceFrequency } from '@personal-ai-assistant/shared';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { apiClient } from '../../src/lib/api-client';
@@ -32,6 +33,10 @@ export default function NewEventScreen() {
   );
   const [isAllDay, setIsAllDay] = useState(false);
   const [timezone, setTimezone] = useState(user?.timezone || 'UTC');
+  const [recurrenceFrequency, setRecurrenceFrequency] = useState<RecurrenceFrequency>(
+    RecurrenceFrequency.NONE
+  );
+  const [recurrenceCount, setRecurrenceCount] = useState('4');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,6 +71,10 @@ export default function NewEventScreen() {
         endTime: end.toISOString(),
         isAllDay,
         timezone,
+        recurrenceFrequency,
+        ...(recurrenceFrequency !== RecurrenceFrequency.NONE
+          ? { recurrenceCount: Math.max(1, Math.min(30, parseInt(recurrenceCount, 10) || 4)) }
+          : {}),
       });
       router.back();
     } catch (err: any) {
@@ -141,6 +150,46 @@ export default function NewEventScreen() {
           value={timezone}
           onChangeText={setTimezone}
         />
+
+        <Text style={[styles.label, { color: colors.text, marginBottom: 8 }]}>Repeat Schedule</Text>
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 16 }}>
+          {[
+            RecurrenceFrequency.NONE,
+            RecurrenceFrequency.DAILY,
+            RecurrenceFrequency.WEEKLY,
+            RecurrenceFrequency.MONTHLY,
+          ].map((freq) => {
+            const active = recurrenceFrequency === freq;
+            return (
+              <TouchableOpacity
+                key={freq}
+                onPress={() => setRecurrenceFrequency(freq)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  alignItems: 'center',
+                  backgroundColor: active ? colors.primary : colors.surface,
+                  borderWidth: 1,
+                  borderColor: active ? colors.primary : colors.border,
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : colors.text }}>
+                  {freq}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {recurrenceFrequency !== RecurrenceFrequency.NONE && (
+          <Input
+            label="Occurrences"
+            keyboardType="number-pad"
+            value={recurrenceCount}
+            onChangeText={setRecurrenceCount}
+          />
+        )}
 
         <Input
           label="Description"

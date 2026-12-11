@@ -9,4 +9,5 @@ export * from './notification.types.js';
 export * from './focus.types.js';
 export * from './habit.types.js';
 export * from './note.types.js';
+export * from './recurrence.types.js';
 export * from './api.types.js';

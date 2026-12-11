@@ -97,7 +97,7 @@ personal-ai-assistant/
 │   │   │   │   └── dashboard.service.ts
 │   │   │   ├── jobs/              # BullMQ queue definitions, push service, email service
 │   │   │   ├── utils/             # AES-256 encryption, logger, JWT, async wrapper
-│   │   │   ├── tests/             # 13 test suites (78 unit & integration tests)
+│   │   │   ├── tests/             # 14 test suites (82 unit & integration tests)
 │   │   │   ├── app.ts             # Express app setup & middleware pipeline
 │   │   │   ├── server.ts          # Main HTTP server entrypoint
 │   │   │   └── worker.ts          # Standalone BullMQ worker entrypoint
@@ -298,12 +298,12 @@ npx eas-cli build --profile preview --platform all
 | `POST` | `/api/auth/logout` | Clear session / invalidate token | Yes |
 | `GET` | `/api/dashboard/summary` | Aggregated metrics, today's schedule, AI briefing | Yes |
 | `GET` | `/api/events` | List events with filtering & pagination | Yes |
-| `POST` | `/api/events` | Create new event | Yes |
+| `POST` | `/api/events` | Create new event (supports `DAILY`/`WEEKLY`/`MONTHLY` recurrence) | Yes |
 | `GET` | `/api/events/:id` | Get event details | Yes |
 | `PATCH` | `/api/events/:id` | Update event | Yes |
-| `DELETE` | `/api/events/:id` | Delete event | Yes |
+| `DELETE` | `/api/events/:id` | Delete event (`?scope=series` deletes full recurring series) | Yes |
 | `GET` | `/api/tasks` | List tasks with status/priority filtering | Yes |
-| `POST` | `/api/tasks` | Create new task | Yes |
+| `POST` | `/api/tasks` | Create new task (supports auto-rollover recurrence on completion) | Yes |
 | `GET` | `/api/tasks/:id` | Get task details | Yes |
 | `PATCH` | `/api/tasks/:id` | Update task | Yes |
 | `POST` | `/api/tasks/:id/complete`| Toggle / mark task completed | Yes |

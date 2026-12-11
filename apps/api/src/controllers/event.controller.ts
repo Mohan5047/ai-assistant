@@ -50,6 +50,7 @@ export async function deleteEvent(
   req: AuthenticatedRequest,
   res: Response
 ): Promise<void> {
-  await eventService.deleteEvent(req.userId!, req.params.id as string);
+  const scope = req.query.scope === 'series' ? 'series' : 'single';
+  await eventService.deleteEvent(req.userId!, req.params.id as string, scope);
   res.status(204).send();
 }

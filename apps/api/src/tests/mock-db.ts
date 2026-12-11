@@ -31,6 +31,10 @@ export interface MockEventRecord {
   calendarId: string | null;
   syncStatus: 'SYNCED' | 'PENDING' | 'FAILED' | 'NOT_APPLICABLE';
   lastSyncedAt: Date | null;
+  recurrenceFrequency: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  recurrenceInterval: number;
+  recurrenceEndDate: Date | null;
+  recurrenceSeriesId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -48,6 +52,10 @@ export interface MockTaskRecord {
   timezone: string;
   eventId: string | null;
   completedAt: Date | null;
+  recurrenceFrequency: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  recurrenceInterval: number;
+  recurrenceEndDate: Date | null;
+  recurrenceSeriesId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -276,6 +284,10 @@ export function createMockPrismaClient(): PrismaClient {
           calendarId: data.calendarId ?? null,
           syncStatus: data.syncStatus || 'NOT_APPLICABLE',
           lastSyncedAt: data.lastSyncedAt ? new Date(data.lastSyncedAt) : null,
+          recurrenceFrequency: data.recurrenceFrequency || 'NONE',
+          recurrenceInterval: data.recurrenceInterval ?? 1,
+          recurrenceEndDate: data.recurrenceEndDate ? new Date(data.recurrenceEndDate) : null,
+          recurrenceSeriesId: data.recurrenceSeriesId ?? null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -361,6 +373,17 @@ export function createMockPrismaClient(): PrismaClient {
         const removed = events.splice(index, 1)[0]!;
         return removed;
       },
+      deleteMany: async ({ where = {} }: { where?: any }) => {
+        let count = 0;
+        for (let i = events.length - 1; i >= 0; i--) {
+          const e = events[i]!;
+          if (where.userId && e.userId !== where.userId) continue;
+          if (where.recurrenceSeriesId && e.recurrenceSeriesId !== where.recurrenceSeriesId) continue;
+          events.splice(i, 1);
+          count++;
+        }
+        return { count };
+      },
     },
 
     task: {
@@ -378,16 +401,23 @@ export function createMockPrismaClient(): PrismaClient {
           timezone: data.timezone || 'UTC',
           eventId: data.eventId ?? null,
           completedAt: data.completedAt ? new Date(data.completedAt) : null,
+          recurrenceFrequency: data.recurrenceFrequency || 'NONE',
+          recurrenceInterval: data.recurrenceInterval ?? 1,
+          recurrenceEndDate: data.recurrenceEndDate ? new Date(data.recurrenceEndDate) : null,
+          recurrenceSeriesId: data.recurrenceSeriesId ?? null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
         tasks.push(task);
         return task;
       },
-      findFirst: async ({ where }: { where: { id?: string; userId?: string } }) => {
+      findFirst: async ({ where }: { where: any }) => {
         return tasks.find((t) => {
           if (where.id && t.id !== where.id) return false;
           if (where.userId && t.userId !== where.userId) return false;
+          if (where.recurrenceSeriesId && t.recurrenceSeriesId !== where.recurrenceSeriesId) return false;
+          if (where.status?.in && !where.status.in.includes(t.status)) return false;
+          if (where.dueDate?.gt && (!t.dueDate || t.dueDate <= new Date(where.dueDate.gt))) return false;
           return true;
         }) || null;
       },

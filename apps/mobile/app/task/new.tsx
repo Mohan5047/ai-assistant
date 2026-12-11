@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TaskPriority } from '@personal-ai-assistant/shared';
+import { TaskPriority, RecurrenceFrequency } from '@personal-ai-assistant/shared';
 import { useTheme } from '../../src/context/ThemeContext';
 import { apiClient } from '../../src/lib/api-client';
 import { Header } from '../../src/components/ui/Header';
@@ -29,6 +29,9 @@ export default function NewTaskScreen() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<TaskPriority>(TaskPriority.MEDIUM);
+  const [recurrenceFrequency, setRecurrenceFrequency] = useState<RecurrenceFrequency>(
+    RecurrenceFrequency.NONE
+  );
   const [dueDateStr, setDueDateStr] = useState(
     new Date(Date.now() + 86400000).toISOString().slice(0, 10) // Tomorrow YYYY-MM-DD
   );
@@ -60,6 +63,7 @@ export default function NewTaskScreen() {
         description: description.trim() || undefined,
         priority,
         dueDate: dueDateIso,
+        recurrenceFrequency,
       });
       router.back();
     } catch (err: any) {
@@ -136,6 +140,35 @@ export default function NewTaskScreen() {
           onChangeText={setDueDateStr}
           helperText="Optional deadline for reminder notifications"
         />
+
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Repeat Schedule</Text>
+        <View style={styles.priorityRow}>
+          {[
+            RecurrenceFrequency.NONE,
+            RecurrenceFrequency.DAILY,
+            RecurrenceFrequency.WEEKLY,
+            RecurrenceFrequency.MONTHLY,
+          ].map((freq) => {
+            const isSelected = recurrenceFrequency === freq;
+            return (
+              <TouchableOpacity
+                key={freq}
+                onPress={() => setRecurrenceFrequency(freq)}
+                style={[
+                  styles.priorityBtn,
+                  {
+                    backgroundColor: isSelected ? colors.primary : colors.surface,
+                    borderColor: isSelected ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.priorityText, { color: isSelected ? '#FFFFFF' : colors.text }]}>
+                  {freq}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
         <Input
           label="Description"

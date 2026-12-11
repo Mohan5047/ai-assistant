@@ -92,6 +92,13 @@ enum NoteCategory {
   MEETING
 }
 
+enum RecurrenceFrequency {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
 model User {
   id                      String                @id @default(uuid()) @db.Uuid
   email                   String                @unique
@@ -135,18 +142,23 @@ model Event {
   status          EventStatus @default(CONFIRMED)
   googleEventId   String?     @map("google_event_id")
   calendarId      String?     @map("calendar_id")
-  syncStatus      SyncStatus  @default(NOT_APPLICABLE) @map("sync_status")
-  lastSyncedAt    DateTime?   @map("last_synced_at")
-  createdAt       DateTime    @default(now()) @map("created_at")
-  updatedAt       DateTime    @updatedAt @map("updated_at")
+  syncStatus           SyncStatus          @default(NOT_APPLICABLE) @map("sync_status")
+  lastSyncedAt         DateTime?           @map("last_synced_at")
+  recurrenceFrequency  RecurrenceFrequency @default(NONE) @map("recurrence_frequency")
+  recurrenceInterval   Int                 @default(1) @map("recurrence_interval")
+  recurrenceEndDate    DateTime?           @map("recurrence_end_date")
+  recurrenceSeriesId   String?             @map("recurrence_series_id") @db.Uuid
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
 
-  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reminders       Reminder[]
-  tasks           Task[]
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminders            Reminder[]
+  tasks                Task[]
 
   @@index([userId, startTime])
   @@index([userId, status])
   @@index([userId, source])
+  @@index([userId, recurrenceSeriesId])
   @@index([googleEventId])
   @@unique([userId, googleEventId])
   @@map("events")
@@ -163,19 +175,24 @@ model Task {
   scheduledStart  DateTime?    @map("scheduled_start")
   scheduledEnd    DateTime?    @map("scheduled_end")
   timezone        String       @default("UTC")
-  eventId         String?      @map("event_id") @db.Uuid
-  completedAt     DateTime?    @map("completed_at")
-  createdAt       DateTime     @default(now()) @map("created_at")
-  updatedAt       DateTime     @updatedAt @map("updated_at")
+  eventId              String?             @map("event_id") @db.Uuid
+  completedAt          DateTime?           @map("completed_at")
+  recurrenceFrequency  RecurrenceFrequency @default(NONE) @map("recurrence_frequency")
+  recurrenceInterval   Int                 @default(1) @map("recurrence_interval")
+  recurrenceEndDate    DateTime?           @map("recurrence_end_date")
+  recurrenceSeriesId   String?             @map("recurrence_series_id") @db.Uuid
+  createdAt            DateTime            @default(now()) @map("created_at")
+  updatedAt            DateTime            @updatedAt @map("updated_at")
 
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  event           Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  reminders       Reminder[]
-  focusSessions   FocusSession[]
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event                Event?              @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  reminders            Reminder[]
+  focusSessions        FocusSession[]
 
   @@index([userId, status])
   @@index([userId, dueDate])
   @@index([userId, priority])
+  @@index([userId, recurrenceSeriesId])
   @@map("tasks")
 }
 

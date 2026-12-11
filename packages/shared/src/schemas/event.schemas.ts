@@ -12,6 +12,10 @@ export const createEventSchema = z
     timezone: z.string().regex(ianaTimezoneRegex, 'Must be a valid IANA timezone (e.g., America/New_York)'),
     isAllDay: z.boolean().default(false),
     status: z.enum(['CONFIRMED', 'TENTATIVE', 'CANCELLED']).default('CONFIRMED'),
+    recurrenceFrequency: z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']).default('NONE'),
+    recurrenceInterval: z.coerce.number().int().min(1).max(30).default(1),
+    recurrenceCount: z.coerce.number().int().min(1).max(30).optional(),
+    recurrenceEndDate: z.string().datetime().optional().nullable(),
   })
   .refine(
     (data) => {
@@ -34,6 +38,9 @@ export const updateEventSchema = z
     timezone: z.string().regex(ianaTimezoneRegex, 'Must be a valid IANA timezone').optional(),
     isAllDay: z.boolean().optional(),
     status: z.enum(['CONFIRMED', 'TENTATIVE', 'CANCELLED']).optional(),
+    recurrenceFrequency: z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']).optional(),
+    recurrenceInterval: z.coerce.number().int().min(1).max(30).optional(),
+    recurrenceEndDate: z.string().datetime().nullable().optional(),
   })
   .refine(
     (data) => {
