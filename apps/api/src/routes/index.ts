@@ -8,6 +8,7 @@ import aiRoutes from './ai.routes.js';
 import calendarRoutes from './calendar.routes.js';
 import notificationRoutes from './notification.routes.js';
 import focusRoutes from './focus.routes.js';
+import habitRoutes from './habit.routes.js';
 
 const router = Router();
 
@@ -20,5 +21,6 @@ router.use('/ai', aiRoutes);
 router.use('/calendar', calendarRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/focus', focusRoutes);
+router.use('/habits', habitRoutes);
 
 export default router;

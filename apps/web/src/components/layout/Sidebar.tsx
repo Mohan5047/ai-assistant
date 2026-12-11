@@ -8,6 +8,7 @@ import {
   Settings,
   Sparkles,
   Timer,
+  Flame,
 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -15,7 +16,8 @@ export const Sidebar: React.FC = () => {
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/calendar', label: 'Calendar', icon: Calendar },
     { to: '/tasks', label: 'Tasks', icon: CheckSquare },
-    { to: '/focus', label: 'Focus & Stats', icon: Timer, badge: 'NEW' },
+    { to: '/habits', label: 'Habits', icon: Flame },
+    { to: '/focus', label: 'Focus & Stats', icon: Timer },
     { to: '/ai', label: 'AI Assistant', icon: Bot, badge: 'AI' },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];

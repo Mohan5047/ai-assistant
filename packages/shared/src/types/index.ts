@@ -7,4 +7,5 @@ export * from './ai.types.js';
 export * from './calendar.types.js';
 export * from './notification.types.js';
 export * from './focus.types.js';
+export * from './habit.types.js';
 export * from './api.types.js';

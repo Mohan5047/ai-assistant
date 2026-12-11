@@ -137,6 +137,28 @@ export interface MockFocusSessionRecord {
   updatedAt: Date;
 }
 
+export interface MockHabitRecord {
+  id: string;
+  userId: string;
+  title: string;
+  description: string | null;
+  frequency: 'DAILY' | 'WEEKLY';
+  targetPerPeriod: number;
+  color: string;
+  isArchived: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MockHabitLogRecord {
+  id: string;
+  habitId: string;
+  userId: string;
+  completedDate: string;
+  notes: string | null;
+  createdAt: Date;
+}
+
 export function createMockPrismaClient(): PrismaClient {
   const users: MockUserRecord[] = [];
   const events: MockEventRecord[] = [];
@@ -148,6 +170,8 @@ export function createMockPrismaClient(): PrismaClient {
   const devices: MockDeviceRecord[] = [];
   const passwordResetTokens: MockPasswordResetTokenRecord[] = [];
   const focusSessions: MockFocusSessionRecord[] = [];
+  const habits: MockHabitRecord[] = [];
+  const habitLogs: MockHabitLogRecord[] = [];
 
   const mockClient = {
     $connect: async () => {},
@@ -212,6 +236,8 @@ export function createMockPrismaClient(): PrismaClient {
         for (let i = devices.length - 1; i >= 0; i--) if (devices[i]!.userId === where.id) devices.splice(i, 1);
         for (let i = passwordResetTokens.length - 1; i >= 0; i--) if (passwordResetTokens[i]!.userId === where.id) passwordResetTokens.splice(i, 1);
         for (let i = focusSessions.length - 1; i >= 0; i--) if (focusSessions[i]!.userId === where.id) focusSessions.splice(i, 1);
+        for (let i = habits.length - 1; i >= 0; i--) if (habits[i]!.userId === where.id) habits.splice(i, 1);
+        for (let i = habitLogs.length - 1; i >= 0; i--) if (habitLogs[i]!.userId === where.id) habitLogs.splice(i, 1);
         return deleted;
       },
     },
@@ -838,6 +864,124 @@ export function createMockPrismaClient(): PrismaClient {
       },
     },
 
+    habit: {
+      create: async ({ data, include }: { data: any; include?: any }) => {
+        const rec: MockHabitRecord = {
+          id: data.id || crypto.randomUUID(),
+          userId: data.userId,
+          title: data.title,
+          description: data.description ?? null,
+          frequency: data.frequency || 'DAILY',
+          targetPerPeriod: data.targetPerPeriod ?? 1,
+          color: data.color || '#4f46e5',
+          isArchived: data.isArchived ?? false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        habits.push(rec);
+        if (include?.logs) {
+          return { ...rec, logs: habitLogs.filter((l) => l.habitId === rec.id) };
+        }
+        return rec;
+      },
+      findFirst: async ({ where = {}, include }: { where?: any; include?: any }) => {
+        const found = habits.find((h) => {
+          if (where.id && h.id !== where.id) return false;
+          if (where.userId && h.userId !== where.userId) return false;
+          return true;
+        }) || null;
+        if (!found) return null;
+        if (include?.logs) {
+          return { ...found, logs: habitLogs.filter((l) => l.habitId === found.id) };
+        }
+        return found;
+      },
+      findMany: async ({ where = {}, include, orderBy }: { where?: any; include?: any; orderBy?: any }) => {
+        const filtered = habits.filter((h) => {
+          if (where.userId && h.userId !== where.userId) return false;
+          if (where.isArchived !== undefined && h.isArchived !== where.isArchived) return false;
+          if (where.frequency && h.frequency !== where.frequency) return false;
+          return true;
+        });
+        if (orderBy?.createdAt === 'asc') {
+          filtered.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        } else if (orderBy?.createdAt === 'desc') {
+          filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        }
+        if (include?.logs) {
+          return filtered.map((h) => ({ ...h, logs: habitLogs.filter((l) => l.habitId === h.id) }));
+        }
+        return filtered;
+      },
+      count: async ({ where = {} }: { where?: any }) => {
+        const list = await mockClient.habit.findMany({ where });
+        return list.length;
+      },
+      update: async ({ where, data, include }: { where: { id: string }; data: any; include?: any }) => {
+        const idx = habits.findIndex((h) => h.id === where.id);
+        if (idx === -1) throw new Error('Habit not found');
+        const updated = { ...habits[idx]!, ...data, updatedAt: new Date() };
+        habits[idx] = updated;
+        if (include?.logs) {
+          return { ...updated, logs: habitLogs.filter((l) => l.habitId === updated.id) };
+        }
+        return updated;
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const idx = habits.findIndex((h) => h.id === where.id);
+        if (idx === -1) throw new Error('Habit not found');
+        const deleted = habits.splice(idx, 1)[0]!;
+        for (let i = habitLogs.length - 1; i >= 0; i--) {
+          if (habitLogs[i]!.habitId === where.id) habitLogs.splice(i, 1);
+        }
+        return deleted;
+      },
+    },
+
+    habitLog: {
+      upsert: async ({ where, create, update }: { where: { habitId_completedDate: { habitId: string; completedDate: string } }; create: any; update: any }) => {
+        const existing = habitLogs.find(
+          (l) =>
+            l.habitId === where.habitId_completedDate.habitId &&
+            l.completedDate === where.habitId_completedDate.completedDate
+        );
+        if (existing) {
+          if (update.notes !== undefined) existing.notes = update.notes;
+          return existing;
+        }
+        const rec: MockHabitLogRecord = {
+          id: create.id || crypto.randomUUID(),
+          habitId: create.habitId,
+          userId: create.userId,
+          completedDate: create.completedDate,
+          notes: create.notes ?? null,
+          createdAt: new Date(),
+        };
+        habitLogs.push(rec);
+        return rec;
+      },
+      findMany: async ({ where = {} }: { where?: any }) => {
+        return habitLogs.filter((l) => {
+          if (where.userId && l.userId !== where.userId) return false;
+          if (where.habitId && l.habitId !== where.habitId) return false;
+          if (where.completedDate && l.completedDate !== where.completedDate) return false;
+          return true;
+        });
+      },
+      deleteMany: async ({ where = {} }: { where?: any }) => {
+        let count = 0;
+        for (let i = habitLogs.length - 1; i >= 0; i--) {
+          const l = habitLogs[i]!;
+          if (where.habitId && l.habitId !== where.habitId) continue;
+          if (where.userId && l.userId !== where.userId) continue;
+          if (where.completedDate && l.completedDate !== where.completedDate) continue;
+          habitLogs.splice(i, 1);
+          count++;
+        }
+        return { count };
+      },
+    },
+
     __clearAll: () => {
       users.length = 0;
       events.length = 0;
@@ -849,6 +993,8 @@ export function createMockPrismaClient(): PrismaClient {
       devices.length = 0;
       passwordResetTokens.length = 0;
       focusSessions.length = 0;
+      habits.length = 0;
+      habitLogs.length = 0;
     },
   };
 

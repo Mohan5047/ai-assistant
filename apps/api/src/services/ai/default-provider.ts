@@ -219,6 +219,38 @@ export class DefaultAiProvider implements AiProvider {
       };
     }
 
+    // 7d. Match: Create habit or list habits
+    const habitCreateMatch = input.match(/^(?:create|add|start tracking) (?:a )?(daily|weekly)?\s*habit(?:\s+to|\s*:)?\s+(.+)$/i);
+    if (habitCreateMatch) {
+      const freq = habitCreateMatch[1]?.toUpperCase() === 'WEEKLY' ? 'WEEKLY' : 'DAILY';
+      const title = habitCreateMatch[2]!.trim();
+      toolCalls.push({
+        id: crypto.randomUUID(),
+        name: 'create_habit',
+        arguments: {
+          title,
+          frequency: freq,
+          targetPerPeriod: 1,
+        },
+      });
+      return {
+        reply: `Created your ${freq.toLowerCase()} habit "${title}". You can check in each ${freq === 'WEEKLY' ? 'week' : 'day'} to build your streak!`,
+        toolCalls,
+      };
+    }
+
+    if (lower.includes('my habits') || lower.includes('habit streak') || lower === 'list habits') {
+      toolCalls.push({
+        id: crypto.randomUUID(),
+        name: 'list_habits',
+        arguments: {},
+      });
+      return {
+        reply: 'Here are your active habits and current streaks:',
+        toolCalls,
+      };
+    }
+
     // 8. Match: Delete request -> Destructive action triggering confirmation
     const deleteMatch = input.match(/delete (?:the )?event (?:with id )?([a-f0-9-]+)/i);
     if (deleteMatch) {

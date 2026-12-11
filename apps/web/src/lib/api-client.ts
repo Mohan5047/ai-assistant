@@ -24,6 +24,11 @@ import type {
   CompleteFocusSessionRequest,
   FocusFilterQuery,
   ProductivityAnalyticsResponse,
+  HabitResponse,
+  CreateHabitRequest,
+  UpdateHabitRequest,
+  CheckInHabitRequest,
+  HabitFilterQuery,
 } from '@personal-ai-assistant/shared';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
@@ -178,6 +183,19 @@ class ApiClient {
     delete: (id: string) => this.delete<void>(`/focus/sessions/${id}`),
     getAnalytics: (days = 7) =>
       this.get<ProductivityAnalyticsResponse>('/focus/analytics', { params: { days } }),
+  };
+
+  // Habit Tracker & Streaks
+  habits = {
+    list: (params?: HabitFilterQuery) => this.get<HabitResponse[]>('/habits', { params }),
+    get: (id: string) => this.get<HabitResponse>(`/habits/${id}`),
+    create: (data: CreateHabitRequest) => this.post<HabitResponse>('/habits', data),
+    update: (id: string, data: UpdateHabitRequest) => this.patch<HabitResponse>(`/habits/${id}`, data),
+    delete: (id: string) => this.delete<void>(`/habits/${id}`),
+    checkIn: (id: string, data?: CheckInHabitRequest) =>
+      this.post<HabitResponse>(`/habits/${id}/check-in`, data || {}),
+    undoCheckIn: (id: string, date?: string) =>
+      this.delete<HabitResponse>(`/habits/${id}/check-in`, { params: { date } }),
   };
 }
 

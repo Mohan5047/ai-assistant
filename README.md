@@ -77,11 +77,11 @@ personal-ai-assistant/
 ├── apps/
 │   ├── api/                       # Express REST API, Prisma schema, background worker
 │   │   ├── prisma/
-│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, FocusSession, CalendarConnection, AiThread, Device, PasswordResetToken
+│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, FocusSession, Habit, HabitLog, CalendarConnection, AiThread, Device, PasswordResetToken
 │   │   │   └── migrations/        # Immutable SQL migrations
 │   │   ├── src/
 │   │   │   ├── config/            # Environment validation (Zod) & Prisma singleton
-│   │   │   ├── controllers/       # HTTP controllers (auth, events, tasks, focus, dashboard, ai, calendar, notifications)
+│   │   │   ├── controllers/       # HTTP controllers (auth, events, tasks, focus, habits, dashboard, ai, calendar, notifications)
 │   │   │   ├── middleware/        # Authentication, Zod validation, error handler, rate limit
 │   │   │   ├── routes/            # REST route definitions
 │   │   │   ├── services/          # Core business logic:
@@ -91,11 +91,12 @@ personal-ai-assistant/
 │   │   │   │   ├── event.service.ts
 │   │   │   │   ├── task.service.ts
 │   │   │   │   ├── focus.service.ts
+│   │   │   │   ├── habit.service.ts
 │   │   │   │   ├── notification.service.ts
 │   │   │   │   └── dashboard.service.ts
 │   │   │   ├── jobs/              # BullMQ queue definitions, push service, email service
 │   │   │   ├── utils/             # AES-256 encryption, logger, JWT, async wrapper
-│   │   │   ├── tests/             # 11 test suites (69 unit & integration tests)
+│   │   │   ├── tests/             # 12 test suites (73 unit & integration tests)
 │   │   │   ├── app.ts             # Express app setup & middleware pipeline
 │   │   │   ├── server.ts          # Main HTTP server entrypoint
 │   │   │   └── worker.ts          # Standalone BullMQ worker entrypoint
@@ -323,3 +324,9 @@ npx eas-cli build --profile preview --platform all
 | `POST` | `/api/focus/sessions/:id/complete` | Complete or stop a focus session early | Yes |
 | `DELETE` | `/api/focus/sessions/:id` | Delete a focus session record | Yes |
 | `GET` | `/api/focus/analytics` | Retrieve streaks, completion rate, and daily focus breakdown | Yes |
+| `GET` | `/api/habits` | List active habits with streaks and 7-day history | Yes |
+| `POST` | `/api/habits` | Create a daily or weekly habit | Yes |
+| `PATCH` | `/api/habits/:id` | Update or archive a habit | Yes |
+| `DELETE` | `/api/habits/:id` | Delete a habit and its logs | Yes |
+| `POST` | `/api/habits/:id/check-in` | Check in a habit for today or a specific date | Yes |
+| `DELETE` | `/api/habits/:id/check-in` | Undo a habit check-in | Yes |

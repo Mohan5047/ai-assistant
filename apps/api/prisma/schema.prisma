@@ -80,6 +80,11 @@ enum FocusSessionStatus {
   INTERRUPTED
 }
 
+enum HabitFrequency {
+  DAILY
+  WEEKLY
+}
+
 model User {
   id                      String                @id @default(uuid()) @db.Uuid
   email                   String                @unique
@@ -101,6 +106,8 @@ model User {
   devices                 Device[]
   passwordResetTokens     PasswordResetToken[]
   focusSessions           FocusSession[]
+  habits                  Habit[]
+  habitLogs               HabitLog[]
   auditEvents             AuditEvent[]
 
   @@map("users")
@@ -306,4 +313,39 @@ model FocusSession {
   @@index([userId, startedAt])
   @@index([userId, status])
   @@map("focus_sessions")
+}
+
+model Habit {
+  id              String         @id @default(uuid()) @db.Uuid
+  userId          String         @map("user_id") @db.Uuid
+  title           String
+  description     String?
+  frequency       HabitFrequency @default(DAILY)
+  targetPerPeriod Int            @default(1) @map("target_per_period")
+  color           String         @default("#4f46e5")
+  isArchived      Boolean        @default(false) @map("is_archived")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  logs            HabitLog[]
+
+  @@index([userId, isArchived])
+  @@map("habits")
+}
+
+model HabitLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  habitId       String   @map("habit_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  completedDate String   @map("completed_date")
+  notes         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  habit         Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, completedDate])
+  @@index([userId, completedDate])
+  @@map("habit_logs")
 }

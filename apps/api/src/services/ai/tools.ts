@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { eventService, taskService, dashboardService, focusService } from '../index.js';
-import { FocusMode } from '@personal-ai-assistant/shared';
+import { eventService, taskService, dashboardService, focusService, habitService } from '../index.js';
+import { FocusMode, HabitFrequency } from '@personal-ai-assistant/shared';
 import { createReminder } from '../../jobs/reminder.service.js';
 import { getPrismaClient } from '../../config/index.js';
 import { logger } from '../../utils/index.js';
@@ -144,6 +144,31 @@ export const AI_TOOLS: Record<string, ToolDefinition> = {
     description: 'Get focus timer statistics, streak days, completion rates, and daily breakdown',
     parameters: z.object({
       days: z.number().int().min(1).max(90).default(7),
+    }),
+  },
+  list_habits: {
+    name: 'list_habits',
+    description: 'List active habits with current streaks and completion status for today',
+    parameters: z.object({
+      includeArchived: z.boolean().optional(),
+    }),
+  },
+  create_habit: {
+    name: 'create_habit',
+    description: 'Create a new daily or weekly habit to track',
+    parameters: z.object({
+      title: z.string().min(1).max(120),
+      description: z.string().optional(),
+      frequency: z.enum(['DAILY', 'WEEKLY']).default('DAILY'),
+      targetPerPeriod: z.number().int().min(1).max(7).default(1),
+    }),
+  },
+  checkin_habit: {
+    name: 'checkin_habit',
+    description: 'Mark a habit as completed for today (or a specific YYYY-MM-DD date)',
+    parameters: z.object({
+      habitId: z.string().uuid(),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     }),
   },
 };
@@ -313,6 +338,42 @@ export async function executeToolCall(
           user?.timezone || 'UTC'
         );
         return { success: true, data: analytics };
+      }
+      case 'list_habits': {
+        const prisma = getPrismaClient();
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        const habits = await habitService.listHabits(
+          userId,
+          { includeArchived: args.includeArchived },
+          user?.timezone || 'UTC'
+        );
+        return { success: true, data: habits };
+      }
+      case 'create_habit': {
+        const prisma = getPrismaClient();
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        const habit = await habitService.createHabit(
+          userId,
+          {
+            title: args.title,
+            description: args.description,
+            frequency: args.frequency as HabitFrequency,
+            targetPerPeriod: args.targetPerPeriod,
+          },
+          user?.timezone || 'UTC'
+        );
+        return { success: true, data: habit };
+      }
+      case 'checkin_habit': {
+        const prisma = getPrismaClient();
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        const habit = await habitService.checkInHabit(
+          userId,
+          args.habitId,
+          { date: args.date },
+          user?.timezone || 'UTC'
+        );
+        return { success: true, data: habit };
       }
       default:
         return { success: false, error: `Unhandled tool ${toolName}` };

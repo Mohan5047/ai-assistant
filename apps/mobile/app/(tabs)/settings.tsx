@@ -118,6 +118,24 @@ export default function SettingsScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={[styles.menuItem, { borderBottomColor: colors.border }]}
+            onPress={() => router.push('/habits')}
+          >
+            <View style={styles.menuItemLeft}>
+              <View style={[styles.iconWrap, { backgroundColor: '#FEF3C7' }]}>
+                <Ionicons name="flame-outline" size={20} color="#F59E0B" />
+              </View>
+              <View>
+                <Text style={[styles.menuItemTitle, { color: colors.text }]}>Habit Tracker</Text>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+                  Daily routines & streak tracking
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={styles.menuItem}
             onPress={() => router.push('/notifications')}
           >

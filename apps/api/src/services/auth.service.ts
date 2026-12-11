@@ -302,6 +302,7 @@ export async function exportUserData(userId: string): Promise<AccountExportRespo
   const tasks = await prisma.task.findMany({ where: { userId } });
   const reminders = await prisma.reminder.findMany({ where: { userId } });
   const focusSessions = await prisma.focusSession.findMany({ where: { userId } });
+  const habits = await prisma.habit.findMany({ where: { userId }, include: { logs: true } });
 
   return {
     user: toUserProfile(user),
@@ -368,6 +369,24 @@ export async function exportUserData(userId: string): Promise<AccountExportRespo
       notes: fs.notes,
       createdAt: fs.createdAt.toISOString(),
       updatedAt: fs.updatedAt.toISOString(),
+    })),
+    habits: habits.map((h) => ({
+      id: h.id,
+      userId: h.userId,
+      title: h.title,
+      description: h.description,
+      frequency: h.frequency as any,
+      targetPerPeriod: h.targetPerPeriod,
+      color: h.color,
+      isArchived: h.isArchived,
+      currentStreak: 0,
+      longestStreak: 0,
+      completedToday: false,
+      periodCompletions: 0,
+      totalCompletions: h.logs?.length || 0,
+      recentDates: (h.logs || []).map((l) => l.completedDate).sort().reverse(),
+      createdAt: h.createdAt.toISOString(),
+      updatedAt: h.updatedAt.toISOString(),
     })),
     preferences: (user.notificationPreferences as any) || DEFAULT_NOTIFICATION_PREFERENCES,
     exportedAt: new Date().toISOString(),

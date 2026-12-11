@@ -55,6 +55,8 @@ export interface DashboardSummary {
     upcomingRemindersTotal: number;
     focusMinutesToday?: number;
     focusStreakDays?: number;
+    habitsCompletedToday?: number;
+    habitsTotalActive?: number;
   };
   dailyBriefing?: {
     greeting: string;

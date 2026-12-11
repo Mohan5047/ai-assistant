@@ -297,7 +297,7 @@ export const Dashboard: React.FC = () => {
               </h3>
               {!loading && (
                 <Link to="/focus" style={{ fontSize: '0.75rem', fontWeight: 600 }}>
-                  {summary?.counts?.focusStreakDays ?? 0}d streak • Open Timer →
+                  {summary?.counts?.focusStreakDays ?? 0}d streak • {summary?.counts?.habitsCompletedToday ?? 0}/{summary?.counts?.habitsTotalActive ?? 0} habits →
                 </Link>
               )}
             </div>

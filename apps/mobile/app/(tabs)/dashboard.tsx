@@ -125,10 +125,10 @@ export default function DashboardScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            onPress={() => router.push('/daily-plan')}
+            onPress={() => router.push('/habits')}
           >
-            <Ionicons name="sparkles" size={20} color="#F59E0B" />
-            <Text style={[styles.quickActionText, { color: colors.text }]}>Plan</Text>
+            <Ionicons name="flame" size={20} color="#F59E0B" />
+            <Text style={[styles.quickActionText, { color: colors.text }]}>Habits</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
