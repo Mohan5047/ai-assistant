@@ -16,6 +16,10 @@ import {
   ArrowRight,
   Plus,
   Flame,
+  Target,
+  FileText,
+  Pin,
+  Timer,
 } from 'lucide-react';
 import { formatTime, formatDate } from '../lib/date-utils';
 import { Link } from 'react-router';
@@ -27,6 +31,7 @@ export const Dashboard: React.FC = () => {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [habitBusyId, setHabitBusyId] = useState<string | null>(null);
 
   const [addEventOpen, setAddEventOpen] = useState(false);
   const [addTaskOpen, setAddTaskOpen] = useState(false);
@@ -59,6 +64,22 @@ export const Dashboard: React.FC = () => {
       fetchDashboard();
     } catch (err) {
       console.error('Failed to update task status', err);
+    }
+  };
+
+  const handleToggleHabit = async (habitId: string, completedToday: boolean) => {
+    try {
+      setHabitBusyId(habitId);
+      if (completedToday) {
+        await apiClient.habits.undoCheckIn(habitId);
+      } else {
+        await apiClient.habits.checkIn(habitId);
+      }
+      await fetchDashboard();
+    } catch (err) {
+      console.error('Failed to toggle habit check-in', err);
+    } finally {
+      setHabitBusyId(null);
     }
   };
 
@@ -103,7 +124,7 @@ export const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      {error && (
+        {error && (
         <div
           style={{
             padding: '14px',
@@ -114,6 +135,38 @@ export const Dashboard: React.FC = () => {
           }}
         >
           {error}
+        </div>
+      )}
+
+      {/* Active Focus Banner */}
+      {!loading && summary?.activeFocusSession && (
+        <div
+          style={{
+            padding: '14px 20px',
+            borderRadius: 'var(--radius-md)',
+            backgroundColor: 'var(--warning-light)',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Timer size={18} color="var(--warning)" />
+            <div>
+              <p style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+                Active Focus Session: {summary.activeFocusSession.label || summary.activeFocusSession.taskTitle || summary.activeFocusSession.mode}
+              </p>
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                Started at {formatTime(summary.activeFocusSession.startedAt)} • Planned {summary.activeFocusSession.plannedMinutes} min
+              </p>
+            </div>
+          </div>
+          <Link to="/focus">
+            <Button size="sm" variant="secondary">Open Focus Timer</Button>
+          </Link>
         </div>
       )}
 
@@ -521,6 +574,212 @@ export const Dashboard: React.FC = () => {
             )}
           </Card>
         </div>
+      </div>
+
+      {/* Integration Widgets Row: Habits, Active Goals, Recent Notes */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
+        {/* Daily Habits Check-in */}
+        <Card
+          title="Today's Habits"
+          action={
+            <Link to="/habits" style={{ fontSize: '0.8rem', color: 'var(--primary)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              All Habits <ArrowRight size={14} />
+            </Link>
+          }
+        >
+          {loading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <Skeleton height="42px" />
+              <Skeleton height="42px" />
+            </div>
+          ) : !summary?.habitsSummary?.length ? (
+            <div style={{ textAlign: 'center', padding: '18px 0', color: 'var(--text-muted)' }}>
+              <Flame size={28} style={{ margin: '0 auto 6px', opacity: 0.4 }} />
+              <p style={{ fontSize: '0.85rem' }}>No active habits tracked yet.</p>
+              <Link to="/habits" style={{ fontSize: '0.8rem', color: 'var(--primary)', display: 'inline-block', marginTop: '6px' }}>
+                + Build a daily habit
+              </Link>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {summary.habitsSummary.map((habit) => (
+                <div
+                  key={habit.id}
+                  style={{
+                    padding: '10px 12px',
+                    backgroundColor: 'var(--bg-secondary)',
+                    borderRadius: 'var(--radius-sm)',
+                    borderLeft: `4px solid ${habit.color || 'var(--primary)'}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <p
+                      style={{
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        textDecoration: habit.completedToday ? 'line-through' : 'none',
+                        color: habit.completedToday ? 'var(--text-muted)' : 'var(--text-primary)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {habit.title}
+                    </p>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      {habit.currentStreak}d streak • {habit.frequency.toLowerCase()}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant={habit.completedToday ? 'secondary' : 'primary'}
+                    disabled={habitBusyId === habit.id}
+                    onClick={() => handleToggleHabit(habit.id, habit.completedToday)}
+                  >
+                    {habit.completedToday ? 'Done' : 'Check in'}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {/* Active Goals & Progress */}
+        <Card
+          title="Active Goals"
+          action={
+            <Link to="/goals" style={{ fontSize: '0.8rem', color: 'var(--primary)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              All Goals <ArrowRight size={14} />
+            </Link>
+          }
+        >
+          {loading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <Skeleton height="48px" />
+              <Skeleton height="48px" />
+            </div>
+          ) : !summary?.activeGoals?.length ? (
+            <div style={{ textAlign: 'center', padding: '18px 0', color: 'var(--text-muted)' }}>
+              <Target size={28} style={{ margin: '0 auto 6px', opacity: 0.4 }} />
+              <p style={{ fontSize: '0.85rem' }}>No active goals right now.</p>
+              <Link to="/goals" style={{ fontSize: '0.8rem', color: 'var(--primary)', display: 'inline-block', marginTop: '6px' }}>
+                + Set a milestone goal
+              </Link>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {summary.activeGoals.map((goal) => (
+                <div
+                  key={goal.id}
+                  style={{
+                    padding: '10px 12px',
+                    backgroundColor: 'var(--bg-secondary)',
+                    borderRadius: 'var(--radius-sm)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{goal.title}</span>
+                    <Badge variant="primary">{goal.progressPercent}%</Badge>
+                  </div>
+                  <div
+                    style={{
+                      width: '100%',
+                      height: '6px',
+                      borderRadius: '999px',
+                      backgroundColor: 'var(--border-color)',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${Math.min(100, Math.max(0, goal.progressPercent))}%`,
+                        height: '100%',
+                        backgroundColor: goal.color || 'var(--primary)',
+                        transition: 'width 0.2s ease',
+                      }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    <span>{goal.category}</span>
+                    <span>
+                      {goal.completedMilestones}/{goal.totalMilestones} milestones
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {/* Pinned & Recent Notes */}
+        <Card
+          title="Pinned & Recent Notes"
+          action={
+            <Link to="/notes" style={{ fontSize: '0.8rem', color: 'var(--primary)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              Open Notes <ArrowRight size={14} />
+            </Link>
+          }
+        >
+          {loading ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <Skeleton height="44px" />
+              <Skeleton height="44px" />
+            </div>
+          ) : !summary?.recentNotes?.length ? (
+            <div style={{ textAlign: 'center', padding: '18px 0', color: 'var(--text-muted)' }}>
+              <FileText size={28} style={{ margin: '0 auto 6px', opacity: 0.4 }} />
+              <p style={{ fontSize: '0.85rem' }}>Capture thoughts, journals, or action items.</p>
+              <Link to="/notes" style={{ fontSize: '0.8rem', color: 'var(--primary)', display: 'inline-block', marginTop: '6px' }}>
+                + Write a note
+              </Link>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {summary.recentNotes.map((note) => (
+                <Link
+                  key={note.id}
+                  to="/notes"
+                  style={{
+                    padding: '10px 12px',
+                    backgroundColor: 'var(--bg-secondary)',
+                    borderRadius: 'var(--radius-sm)',
+                    textDecoration: 'none',
+                    color: 'inherit',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '0.875rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      {note.isPinned && <Pin size={12} color="var(--primary)" />}
+                      {note.title}
+                    </span>
+                    <Badge variant="neutral">{note.category}</Badge>
+                  </div>
+                  <p
+                    style={{
+                      fontSize: '0.75rem',
+                      color: 'var(--text-muted)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {note.content}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
       </div>
 
       {addEventOpen && (

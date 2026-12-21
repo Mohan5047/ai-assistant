@@ -60,6 +60,19 @@ export default function DashboardScreen() {
     }
   };
 
+  const handleToggleHabit = async (habitId: string, completedToday: boolean) => {
+    try {
+      if (completedToday) {
+        await apiClient.habits.undoCheckIn(habitId);
+      } else {
+        await apiClient.habits.checkIn(habitId);
+      }
+      fetchDashboard();
+    } catch (err: any) {
+      console.warn('Failed to toggle habit check-in:', err);
+    }
+  };
+
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
@@ -108,36 +121,54 @@ export default function DashboardScreen() {
         </View>
 
         {/* Quick Action Bar */}
-        <View style={styles.actionRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.actionRow}
+        >
           <TouchableOpacity
             style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push('/event/new')}
           >
-            <Ionicons name="calendar" size={20} color={colors.primary} />
+            <Ionicons name="calendar" size={18} color={colors.primary} />
             <Text style={[styles.quickActionText, { color: colors.text }]}>+ Event</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push('/task/new')}
           >
-            <Ionicons name="checkmark-circle" size={20} color="#10B981" />
+            <Ionicons name="checkmark-circle" size={18} color="#10B981" />
             <Text style={[styles.quickActionText, { color: colors.text }]}>+ Task</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push('/habits')}
           >
-            <Ionicons name="flame" size={20} color="#F59E0B" />
+            <Ionicons name="flame" size={18} color="#F59E0B" />
             <Text style={[styles.quickActionText, { color: colors.text }]}>Habits</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push('/focus')}
           >
-            <Ionicons name="timer-outline" size={20} color="#8B5CF6" />
+            <Ionicons name="timer-outline" size={18} color="#8B5CF6" />
             <Text style={[styles.quickActionText, { color: colors.text }]}>Focus</Text>
           </TouchableOpacity>
-        </View>
+          <TouchableOpacity
+            style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => router.push('/goals')}
+          >
+            <Ionicons name="flag-outline" size={18} color="#3B82F6" />
+            <Text style={[styles.quickActionText, { color: colors.text }]}>Goals</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.quickAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => router.push('/notes')}
+          >
+            <Ionicons name="document-text-outline" size={18} color="#EC4899" />
+            <Text style={[styles.quickActionText, { color: colors.text }]}>Notes</Text>
+          </TouchableOpacity>
+        </ScrollView>
 
         {/* Stats Grid */}
         <View style={styles.statsGrid}>
@@ -166,6 +197,24 @@ export default function DashboardScreen() {
             <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Focus</Text>
           </Card>
         </View>
+
+        {/* Active Focus Banner */}
+        {summary?.activeFocusSession && (
+          <TouchableOpacity activeOpacity={0.8} onPress={() => router.push('/focus')}>
+            <Card style={{ backgroundColor: '#FEF3C7', borderColor: '#F59E0B', marginTop: 10 }}>
+              <View style={styles.itemHeader}>
+                <View style={styles.aiLabelRow}>
+                  <Ionicons name="timer" size={16} color="#B45309" />
+                  <Text style={[styles.aiBadge, { color: '#B45309' }]}>ACTIVE FOCUS SESSION</Text>
+                </View>
+                <Badge label={`${summary.activeFocusSession.plannedMinutes}m`} variant="warning" size="sm" />
+              </View>
+              <Text style={[styles.itemTitle, { color: '#78350F', marginTop: 4 }]}>
+                {summary.activeFocusSession.label || summary.activeFocusSession.taskTitle || summary.activeFocusSession.mode}
+              </Text>
+            </Card>
+          </TouchableOpacity>
+        )}
 
         {/* AI Briefing */}
         <Card style={{ backgroundColor: colors.primaryLight, borderColor: 'transparent' }}>
@@ -292,6 +341,136 @@ export default function DashboardScreen() {
             </Card>
           )
         )}
+
+        {/* Daily Habits */}
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Today's Habits</Text>
+          <TouchableOpacity onPress={() => router.push('/habits')}>
+            <Text style={[styles.seeAll, { color: colors.primary }]}>See Habits</Text>
+          </TouchableOpacity>
+        </View>
+
+        {summary?.habitsSummary && summary.habitsSummary.length > 0 ? (
+          summary.habitsSummary.map((habit) => (
+            <Card key={habit.id} style={styles.itemCard}>
+              <View style={styles.itemHeader}>
+                <TouchableOpacity
+                  style={styles.checkRow}
+                  onPress={() => handleToggleHabit(habit.id, habit.completedToday)}
+                >
+                  <Ionicons
+                    name={habit.completedToday ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={22}
+                    color={habit.completedToday ? '#10B981' : habit.color || colors.primary}
+                  />
+                  <View style={{ marginLeft: 10, flex: 1 }}>
+                    <Text
+                      style={[
+                        styles.itemTitle,
+                        {
+                          color: habit.completedToday ? colors.textSecondary : colors.text,
+                          textDecorationLine: habit.completedToday ? 'line-through' : 'none',
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {habit.title}
+                    </Text>
+                    <Text style={[styles.metaText, { color: colors.textSecondary, marginLeft: 0 }]}>
+                      {habit.currentStreak}d streak • {habit.frequency.toLowerCase()}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+                <Badge
+                  label={habit.completedToday ? 'Done' : 'Check in'}
+                  variant={habit.completedToday ? 'success' : 'info'}
+                  size="sm"
+                />
+              </View>
+            </Card>
+          ))
+        ) : (
+          <Card style={styles.emptyCard}>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              No active habits yet. Tap Habits above to build your routine.
+            </Text>
+          </Card>
+        )}
+
+        {/* Active Goals */}
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Active Goals</Text>
+          <TouchableOpacity onPress={() => router.push('/goals')}>
+            <Text style={[styles.seeAll, { color: colors.primary }]}>See Goals</Text>
+          </TouchableOpacity>
+        </View>
+
+        {summary?.activeGoals && summary.activeGoals.length > 0 ? (
+          summary.activeGoals.map((goal) => (
+            <TouchableOpacity key={goal.id} activeOpacity={0.75} onPress={() => router.push('/goals')}>
+              <Card style={styles.itemCard}>
+                <View style={styles.itemHeader}>
+                  <Text style={[styles.itemTitle, { color: colors.text }]} numberOfLines={1}>
+                    {goal.title}
+                  </Text>
+                  <Badge label={`${goal.progressPercent}%`} variant="info" size="sm" />
+                </View>
+                <View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${Math.min(100, Math.max(0, goal.progressPercent))}%`,
+                        backgroundColor: goal.color || colors.primary,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.metaText, { color: colors.textSecondary, marginLeft: 0, marginTop: 4 }]}>
+                  {goal.category} • {goal.completedMilestones}/{goal.totalMilestones} milestones
+                </Text>
+              </Card>
+            </TouchableOpacity>
+          ))
+        ) : (
+          <Card style={styles.emptyCard}>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              No active goals right now.
+            </Text>
+          </Card>
+        )}
+
+        {/* Recent Notes */}
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Pinned & Recent Notes</Text>
+          <TouchableOpacity onPress={() => router.push('/notes')}>
+            <Text style={[styles.seeAll, { color: colors.primary }]}>Open Notes</Text>
+          </TouchableOpacity>
+        </View>
+
+        {summary?.recentNotes && summary.recentNotes.length > 0 ? (
+          summary.recentNotes.map((note) => (
+            <TouchableOpacity key={note.id} activeOpacity={0.75} onPress={() => router.push('/notes')}>
+              <Card style={styles.itemCard}>
+                <View style={styles.itemHeader}>
+                  <Text style={[styles.itemTitle, { color: colors.text }]} numberOfLines={1}>
+                    {note.isPinned ? '📌 ' : ''}{note.title}
+                  </Text>
+                  <Badge label={note.category} variant="default" size="sm" />
+                </View>
+                <Text style={[styles.metaText, { color: colors.textSecondary, marginLeft: 0, marginTop: 4 }]} numberOfLines={2}>
+                  {note.content}
+                </Text>
+              </Card>
+            </TouchableOpacity>
+          ))
+        ) : (
+          <Card style={styles.emptyCard}>
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              No notes captured yet.
+            </Text>
+          </Card>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -341,12 +520,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   quickAction: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 10,
+    paddingHorizontal: 14,
     borderRadius: 10,
     borderWidth: 1,
   },
@@ -447,5 +626,15 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: 999,
+    overflow: 'hidden',
+    marginTop: 8,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 999,
   },
 });

@@ -70,6 +70,60 @@ describe('Dashboard API', () => {
       expect(res.body.data.upcomingEvents.length).toBeGreaterThanOrEqual(1);
     });
 
+    it('includes habits, active goals, recent notes, and active focus session summaries', async () => {
+      const { token } = await createAuthenticatedUser();
+
+      await getRequest()
+        .post('/api/habits')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ title: 'Drink 2L Water', frequency: 'DAILY' })
+        .expect(201);
+
+      await getRequest()
+        .post('/api/goals')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Launch Mobile Beta',
+          category: 'Work',
+          milestones: [{ title: 'QA tests' }, { title: 'TestFlight build' }],
+        })
+        .expect(201);
+
+      await getRequest()
+        .post('/api/notes')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Weekly Priorities',
+          content: '- [ ] Finish dashboard widgets',
+          isPinned: true,
+        })
+        .expect(201);
+
+      await getRequest()
+        .post('/api/focus/sessions')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ mode: 'POMODORO', plannedMinutes: 25, label: 'Deep Work Block' })
+        .expect(201);
+
+      const res = await getRequest()
+        .get('/api/dashboard/summary')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.habitsSummary.length).toBe(1);
+      expect(res.body.data.habitsSummary[0].title).toBe('Drink 2L Water');
+      expect(res.body.data.activeGoals.length).toBe(1);
+      expect(res.body.data.activeGoals[0].title).toBe('Launch Mobile Beta');
+      expect(res.body.data.recentNotes.length).toBe(1);
+      expect(res.body.data.recentNotes[0].title).toBe('Weekly Priorities');
+      expect(res.body.data.activeFocusSession).not.toBeNull();
+      expect(res.body.data.activeFocusSession.label).toBe('Deep Work Block');
+      expect(res.body.data.counts.habitsTotalActive).toBe(1);
+      expect(res.body.data.counts.activeGoalsTotal).toBe(1);
+      expect(res.body.data.counts.pinnedNotesTotal).toBe(1);
+    });
+
     it('requires authentication', async () => {
       await getRequest()
         .get('/api/dashboard/summary')

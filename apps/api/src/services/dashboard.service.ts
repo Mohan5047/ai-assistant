@@ -1,8 +1,18 @@
 import { getPrismaClient } from '../config/index.js';
-import type { EventResponse, TaskResponse, DashboardSummary, TaskPriority, TaskStatus } from '@personal-ai-assistant/shared';
+import {
+  GoalStatus,
+  type EventResponse,
+  type TaskResponse,
+  type DashboardSummary,
+  type TaskPriority,
+  type TaskStatus,
+  type RecurrenceFrequency,
+} from '@personal-ai-assistant/shared';
 import type { Event, Task } from '@prisma/client';
-import { getProductivityAnalytics } from './focus.service.js';
+import { getProductivityAnalytics, getActiveFocusSession } from './focus.service.js';
 import { listHabits } from './habit.service.js';
+import { listGoals } from './goal.service.js';
+import { listNotes } from './note.service.js';
 
 function toEventResponse(event: Event): EventResponse {
   return {
@@ -21,6 +31,10 @@ function toEventResponse(event: Event): EventResponse {
     calendarId: event.calendarId,
     syncStatus: event.syncStatus as unknown as EventResponse['syncStatus'],
     lastSyncedAt: event.lastSyncedAt?.toISOString() ?? null,
+    recurrenceFrequency: event.recurrenceFrequency as unknown as RecurrenceFrequency,
+    recurrenceInterval: event.recurrenceInterval,
+    recurrenceEndDate: event.recurrenceEndDate?.toISOString() ?? null,
+    recurrenceSeriesId: event.recurrenceSeriesId,
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };
@@ -39,6 +53,10 @@ function toTaskResponse(task: Task): TaskResponse {
     scheduledEnd: task.scheduledEnd?.toISOString() ?? null,
     timezone: task.timezone,
     eventId: task.eventId,
+    recurrenceFrequency: task.recurrenceFrequency as unknown as RecurrenceFrequency,
+    recurrenceInterval: task.recurrenceInterval,
+    recurrenceEndDate: task.recurrenceEndDate?.toISOString() ?? null,
+    recurrenceSeriesId: task.recurrenceSeriesId,
     completedAt: task.completedAt?.toISOString() ?? null,
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
@@ -73,7 +91,11 @@ export async function getDashboardSummary(
     tasksCompletedToday,
     upcomingRemindersCount,
     focusAnalytics,
+    activeFocusSession,
     activeHabits,
+    activeGoalsList,
+    notesResult,
+    pinnedNotesCount,
   ] = await Promise.all([
     // Today events
     prisma.event.findMany({
@@ -151,9 +173,22 @@ export async function getDashboardSummary(
     }),
     // Focus analytics summary (today + streak)
     getProductivityAnalytics(userId, 7, userTimezone),
+    // Active focus session if any
+    getActiveFocusSession(userId),
     // Active habits summary
     listHabits(userId, { includeArchived: false }, userTimezone),
+    // Active goals with progress
+    listGoals(userId, { status: GoalStatus.ACTIVE }),
+    // Pinned / recent notes
+    listNotes(userId, { page: 1, limit: 4 }),
+    // Total pinned notes
+    prisma.note.count({
+      where: { userId, isPinned: true },
+    }),
   ]);
+
+  const habitsCompletedToday = activeHabits.filter((h) => h.completedToday).length;
+  const habitsPendingToday = activeHabits.filter((h) => !h.completedToday);
 
   // Generate real daily briefing
   const hour = now.getHours();
@@ -170,12 +205,21 @@ export async function getDashboardSummary(
   } else {
     summaryText += `. No overdue tasks!`;
   }
+  if (activeHabits.length > 0) {
+    summaryText += ` Habits: ${habitsCompletedToday}/${activeHabits.length} checked in today.`;
+  }
 
   let focusTip = 'Review your schedule and prioritize high-impact tasks.';
-  if (overdueTasks.length > 0) {
+  if (activeFocusSession) {
+    focusTip = `Focus timer running on "${activeFocusSession.label || activeFocusSession.taskTitle || activeFocusSession.mode}". Stay locked in!`;
+  } else if (overdueTasks.length > 0) {
     focusTip = `Focus on completing your overdue task "${overdueTasks[0]?.title}" first.`;
   } else if (todayTasks.length > 0) {
     focusTip = `Start with your top task "${todayTasks[0]?.title}".`;
+  } else if (habitsPendingToday.length > 0) {
+    focusTip = `Keep your streak alive by checking in "${habitsPendingToday[0]?.title}".`;
+  } else if (activeGoalsList.length > 0) {
+    focusTip = `Advance your active goal "${activeGoalsList[0]?.title}" (${activeGoalsList[0]?.progressPercent}% complete).`;
   } else if (todayEvents.length > 0) {
     focusTip = `Next up: "${todayEvents[0]?.title}" at ${new Date(todayEvents[0]?.startTime || '').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`;
   }
@@ -185,6 +229,10 @@ export async function getDashboardSummary(
     upcomingEvents: upcomingEvents.map(toEventResponse),
     todayTasks: todayTasks.map(toTaskResponse),
     overdueTasks: overdueTasks.map(toTaskResponse),
+    habitsSummary: activeHabits.slice(0, 6),
+    activeGoals: activeGoalsList.slice(0, 4),
+    recentNotes: notesResult.notes,
+    activeFocusSession,
     counts: {
       todayTotal: todayEvents.length,
       upcomingTotal: upcomingEvents.length,
@@ -195,8 +243,10 @@ export async function getDashboardSummary(
       upcomingRemindersTotal: upcomingRemindersCount,
       focusMinutesToday: focusAnalytics.todayFocusMinutes,
       focusStreakDays: focusAnalytics.currentStreakDays,
-      habitsCompletedToday: activeHabits.filter((h) => h.completedToday).length,
+      habitsCompletedToday,
       habitsTotalActive: activeHabits.length,
+      activeGoalsTotal: activeGoalsList.length,
+      pinnedNotesTotal: pinnedNotesCount,
     },
     dailyBriefing: {
       greeting: timeGreeting,

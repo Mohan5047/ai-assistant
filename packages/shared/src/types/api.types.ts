@@ -45,6 +45,10 @@ export interface DashboardSummary {
   upcomingEvents: import('./event.types.js').EventResponse[];
   todayTasks: import('./task.types.js').TaskResponse[];
   overdueTasks: import('./task.types.js').TaskResponse[];
+  habitsSummary?: import('./habit.types.js').HabitResponse[];
+  activeGoals?: import('./goal.types.js').GoalResponse[];
+  recentNotes?: import('./note.types.js').NoteResponse[];
+  activeFocusSession?: import('./focus.types.js').FocusSessionResponse | null;
   counts: {
     todayTotal: number;
     upcomingTotal: number;
@@ -57,6 +61,8 @@ export interface DashboardSummary {
     focusStreakDays?: number;
     habitsCompletedToday?: number;
     habitsTotalActive?: number;
+    activeGoalsTotal?: number;
+    pinnedNotesTotal?: number;
   };
   dailyBriefing?: {
     greeting: string;
