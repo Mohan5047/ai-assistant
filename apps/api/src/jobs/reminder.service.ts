@@ -7,12 +7,19 @@ import { sendEmailReminder } from './email.service.js';
 import { pushService } from './push.service.js';
 import { logger } from '../utils/index.js';
 
-function toReminderResponse(reminder: Reminder): ReminderResponse {
+type ReminderWithTarget = Reminder & {
+  event?: { id: string; title: string } | null;
+  task?: { id: string; title: string } | null;
+};
+
+function toReminderResponse(reminder: ReminderWithTarget): ReminderResponse {
   return {
     id: reminder.id,
     userId: reminder.userId,
     eventId: reminder.eventId,
     taskId: reminder.taskId,
+    targetTitle: reminder.event?.title ?? reminder.task?.title ?? null,
+    targetType: reminder.eventId ? 'event' : reminder.taskId ? 'task' : null,
     type: reminder.type as unknown as ReminderType,
     scheduledAt: reminder.scheduledAt.toISOString(),
     timezone: reminder.timezone,
@@ -71,6 +78,10 @@ export async function createReminder(
       timezone: data.timezone ?? 'UTC',
       deliveryStatus: 'PENDING',
       attempts: 0,
+    },
+    include: {
+      event: { select: { id: true, title: true } },
+      task: { select: { id: true, title: true } },
     },
   });
 
@@ -208,18 +219,102 @@ export async function cancelRemindersForEvent(eventId: string): Promise<number> 
 export async function cancelRemindersForTask(taskId: string): Promise<number> {
   const prisma = getPrismaClient();
   const res = await prisma.reminder.updateMany({
-    where: { taskId, deliveryStatus: 'CANCELLED' },
+    where: { taskId, deliveryStatus: 'PENDING' },
     data: { deliveryStatus: 'CANCELLED' },
   });
   return res.count;
 }
 
-export async function listUserReminders(userId: string): Promise<ReminderResponse[]> {
+export async function listUserReminders(
+  userId: string,
+  status?: DeliveryStatus
+): Promise<ReminderResponse[]> {
   const prisma = getPrismaClient();
+  const where: Record<string, any> = { userId };
+  if (status) {
+    where.deliveryStatus = status;
+  }
+
   const reminders = await prisma.reminder.findMany({
-    where: { userId },
+    where,
+    include: {
+      event: { select: { id: true, title: true } },
+      task: { select: { id: true, title: true } },
+    },
     orderBy: { scheduledAt: 'asc' },
-    take: 50,
+    take: 100,
   });
   return reminders.map(toReminderResponse);
+}
+
+export async function snoozeReminder(
+  userId: string,
+  reminderId: string,
+  data: { minutes?: number; scheduledAt?: string }
+): Promise<ReminderResponse> {
+  const prisma = getPrismaClient();
+  const existing = await prisma.reminder.findFirst({
+    where: { id: reminderId, userId },
+  });
+  if (!existing) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, 'REMINDER_NOT_FOUND', 'Reminder not found');
+  }
+
+  const nextScheduledAt = data.scheduledAt
+    ? new Date(data.scheduledAt)
+    : new Date(Date.now() + (data.minutes ?? 15) * 60 * 1000);
+
+  const updated = await prisma.reminder.update({
+    where: { id: reminderId },
+    data: {
+      scheduledAt: nextScheduledAt,
+      deliveryStatus: 'PENDING',
+      deliveredAt: null,
+      attempts: 0,
+      failureReason: null,
+    },
+    include: {
+      event: { select: { id: true, title: true } },
+      task: { select: { id: true, title: true } },
+    },
+  });
+
+  return toReminderResponse(updated);
+}
+
+export async function dismissReminder(userId: string, reminderId: string): Promise<ReminderResponse> {
+  const prisma = getPrismaClient();
+  const existing = await prisma.reminder.findFirst({
+    where: { id: reminderId, userId },
+  });
+  if (!existing) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, 'REMINDER_NOT_FOUND', 'Reminder not found');
+  }
+
+  const updated = await prisma.reminder.update({
+    where: { id: reminderId },
+    data: {
+      deliveryStatus: 'CANCELLED',
+    },
+    include: {
+      event: { select: { id: true, title: true } },
+      task: { select: { id: true, title: true } },
+    },
+  });
+
+  return toReminderResponse(updated);
+}
+
+export async function deleteReminder(userId: string, reminderId: string): Promise<void> {
+  const prisma = getPrismaClient();
+  const existing = await prisma.reminder.findFirst({
+    where: { id: reminderId, userId },
+  });
+  if (!existing) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, 'REMINDER_NOT_FOUND', 'Reminder not found');
+  }
+
+  await prisma.reminder.delete({
+    where: { id: reminderId },
+  });
 }

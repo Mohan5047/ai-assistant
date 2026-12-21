@@ -182,7 +182,7 @@ export default function SettingsScreen() {
               <View>
                 <Text style={[styles.menuItemTitle, { color: colors.text }]}>Notifications</Text>
                 <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
-                  Push, quiet hours & reminder preferences
+                  Reminder center, snooze, push & quiet hours
                 </Text>
               </View>
             </View>

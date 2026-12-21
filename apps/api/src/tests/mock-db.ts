@@ -509,7 +509,7 @@ export function createMockPrismaClient(): PrismaClient {
     },
 
     reminder: {
-      create: async ({ data }: { data: any }) => {
+      create: async ({ data, include }: { data: any; include?: any }) => {
         const reminder: MockReminderRecord = {
           id: data.id || crypto.randomUUID(),
           userId: data.userId,
@@ -525,6 +525,11 @@ export function createMockPrismaClient(): PrismaClient {
           createdAt: new Date(),
         };
         reminders.push(reminder);
+        if (include) {
+          const ev = reminder.eventId ? events.find((e) => e.id === reminder.eventId) ?? null : null;
+          const t = reminder.taskId ? tasks.find((tk) => tk.id === reminder.taskId) ?? null : null;
+          return { ...reminder, event: ev, task: t };
+        }
         return reminder;
       },
       findUnique: async ({ where, include }: { where: { id: string }; include?: any }) => {
@@ -538,31 +543,73 @@ export function createMockPrismaClient(): PrismaClient {
         }
         return rem;
       },
-      findFirst: async ({ where }: { where: any }) => {
-        return reminders.find((r) => {
+      findFirst: async ({ where, include }: { where: any; include?: any }) => {
+        const found = reminders.find((r) => {
+          if (where.id && r.id !== where.id) return false;
           if (where.userId && r.userId !== where.userId) return false;
           if (where.eventId !== undefined && r.eventId !== where.eventId) return false;
           if (where.taskId !== undefined && r.taskId !== where.taskId) return false;
           if (where.deliveryStatus && r.deliveryStatus !== where.deliveryStatus) return false;
           return true;
         }) || null;
+        if (!found) return null;
+        if (include) {
+          const ev = found.eventId ? events.find((e) => e.id === found.eventId) ?? null : null;
+          const t = found.taskId ? tasks.find((tk) => tk.id === found.taskId) ?? null : null;
+          return { ...found, event: ev, task: t };
+        }
+        return found;
       },
-      findMany: async ({ where = {} }: { where?: any }) => {
-        return reminders.filter((r) => {
+      findMany: async ({ where = {}, include, orderBy, take }: { where?: any; include?: any; orderBy?: any; take?: number }) => {
+        const filtered = reminders.filter((r) => {
           if (where.userId && r.userId !== where.userId) return false;
           if (where.deliveryStatus && r.deliveryStatus !== where.deliveryStatus) return false;
           return true;
         });
+        if (orderBy?.scheduledAt === 'asc') {
+          filtered.sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
+        } else if (orderBy?.scheduledAt === 'desc') {
+          filtered.sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime());
+        }
+        const sliced = take ? filtered.slice(0, take) : filtered;
+        if (include) {
+          return sliced.map((r) => ({
+            ...r,
+            event: r.eventId ? events.find((e) => e.id === r.eventId) ?? null : null,
+            task: r.taskId ? tasks.find((tk) => tk.id === r.taskId) ?? null : null,
+          }));
+        }
+        return sliced;
       },
       count: async ({ where = {} }: { where?: any }) => {
         return (await mockClient.reminder.findMany({ where })).length;
       },
-      update: async ({ where, data }: { where: { id: string }; data: any }) => {
+      update: async ({ where, data, include }: { where: { id: string }; data: any; include?: any }) => {
         const index = reminders.findIndex((r) => r.id === where.id);
         if (index === -1) throw new Error('Reminder not found');
-        const updated = { ...reminders[index]!, ...data };
+        const updated = {
+          ...reminders[index]!,
+          ...data,
+          scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : reminders[index]!.scheduledAt,
+          deliveredAt:
+            data.deliveredAt !== undefined
+              ? data.deliveredAt
+                ? new Date(data.deliveredAt)
+                : null
+              : reminders[index]!.deliveredAt,
+        };
         reminders[index] = updated;
+        if (include) {
+          const ev = updated.eventId ? events.find((e) => e.id === updated.eventId) ?? null : null;
+          const t = updated.taskId ? tasks.find((tk) => tk.id === updated.taskId) ?? null : null;
+          return { ...updated, event: ev, task: t };
+        }
         return updated;
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const index = reminders.findIndex((r) => r.id === where.id);
+        if (index === -1) throw new Error('Reminder not found');
+        return reminders.splice(index, 1)[0]!;
       },
       updateMany: async ({ where, data }: { where: any; data: any }) => {
         let count = 0;

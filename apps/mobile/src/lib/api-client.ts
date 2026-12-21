@@ -23,6 +23,10 @@ import type {
   DeviceResponse,
   NotificationPreferences,
   UpdateNotificationPreferencesRequest,
+  ReminderResponse,
+  CreateReminderRequest,
+  SnoozeReminderRequest,
+  ReminderFilterQuery,
   ForgotPasswordRequest,
   ResetPasswordRequest,
   UpdateProfileRequest,
@@ -230,13 +234,23 @@ class MobileApiClient {
     sync: () => this.post<CalendarSyncResult>('/calendar/sync'),
   };
 
-  // Push Notifications & Preferences
+  // Push Notifications, Reminders & Preferences
   notifications = {
+    listDevices: () => this.get<DeviceResponse[]>('/notifications/devices'),
     registerDevice: (data: DeviceRegistrationRequest) => this.post<DeviceResponse>('/notifications/devices', data),
-    unregisterDevice: (token: string) => this.delete<void>(`/notifications/devices/${token}`),
+    unregisterDevice: (token: string) => this.delete<void>(`/notifications/devices/${encodeURIComponent(token)}`),
     getPreferences: () => this.get<NotificationPreferences>('/notifications/preferences'),
     updatePreferences: (data: UpdateNotificationPreferencesRequest) => this.put<NotificationPreferences>('/notifications/preferences', data),
     sendTestPush: () => this.post<{ sent: number; failed: number }>('/notifications/test-push'),
+    listReminders: (params?: ReminderFilterQuery) =>
+      this.get<ReminderResponse[]>('/notifications/reminders', { params }),
+    createReminder: (data: CreateReminderRequest) =>
+      this.post<ReminderResponse>('/notifications/reminders', data),
+    snoozeReminder: (id: string, data: SnoozeReminderRequest) =>
+      this.post<ReminderResponse>(`/notifications/reminders/${id}/snooze`, data),
+    dismissReminder: (id: string) =>
+      this.post<ReminderResponse>(`/notifications/reminders/${id}/dismiss`),
+    deleteReminder: (id: string) => this.delete<void>(`/notifications/reminders/${id}`),
   };
 
   // Focus Timer & Productivity Analytics

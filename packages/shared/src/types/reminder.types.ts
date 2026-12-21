@@ -16,6 +16,8 @@ export interface ReminderResponse {
   userId: string;
   eventId: string | null;
   taskId: string | null;
+  targetTitle?: string | null;
+  targetType?: 'event' | 'task' | null;
   type: ReminderType;
   scheduledAt: string;
   timezone: string;
@@ -32,4 +34,13 @@ export interface CreateReminderRequest {
   type?: ReminderType;
   scheduledAt: string;
   timezone?: string;
+}
+
+export interface SnoozeReminderRequest {
+  minutes?: number;
+  scheduledAt?: string;
+}
+
+export interface ReminderFilterQuery {
+  status?: DeliveryStatus;
 }

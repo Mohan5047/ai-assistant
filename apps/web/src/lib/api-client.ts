@@ -40,6 +40,14 @@ import type {
   CreateMilestoneRequest,
   UpdateMilestoneRequest,
   GoalFilterQuery,
+  DeviceRegistrationRequest,
+  DeviceResponse,
+  NotificationPreferences,
+  UpdateNotificationPreferencesRequest,
+  ReminderResponse,
+  CreateReminderRequest,
+  SnoozeReminderRequest,
+  ReminderFilterQuery,
 } from '@personal-ai-assistant/shared';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
@@ -125,6 +133,14 @@ class ApiClient {
     return this.request<T>(endpoint, {
       ...options,
       method: 'PATCH',
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  }
+
+  put<T>(endpoint: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    return this.request<T>(endpoint, {
+      ...options,
+      method: 'PUT',
       body: body ? JSON.stringify(body) : undefined,
     });
   }
@@ -219,6 +235,26 @@ class ApiClient {
     delete: (id: string) => this.delete<void>(`/notes/${id}`),
     extractTasks: (id: string) =>
       this.post<ExtractTasksFromNoteResponse>(`/notes/${id}/extract-tasks`),
+  };
+
+  // Notifications & Reminder Center
+  notifications = {
+    listDevices: () => this.get<DeviceResponse[]>('/notifications/devices'),
+    registerDevice: (data: DeviceRegistrationRequest) => this.post<DeviceResponse>('/notifications/devices', data),
+    unregisterDevice: (token: string) => this.delete<void>(`/notifications/devices/${encodeURIComponent(token)}`),
+    getPreferences: () => this.get<NotificationPreferences>('/notifications/preferences'),
+    updatePreferences: (data: UpdateNotificationPreferencesRequest) =>
+      this.put<NotificationPreferences>('/notifications/preferences', data),
+    sendTestPush: () => this.post<{ sent: number; failed: number }>('/notifications/test-push'),
+    listReminders: (params?: ReminderFilterQuery) =>
+      this.get<ReminderResponse[]>('/notifications/reminders', { params }),
+    createReminder: (data: CreateReminderRequest) =>
+      this.post<ReminderResponse>('/notifications/reminders', data),
+    snoozeReminder: (id: string, data: SnoozeReminderRequest) =>
+      this.post<ReminderResponse>(`/notifications/reminders/${id}/snooze`, data),
+    dismissReminder: (id: string) =>
+      this.post<ReminderResponse>(`/notifications/reminders/${id}/dismiss`),
+    deleteReminder: (id: string) => this.delete<void>(`/notifications/reminders/${id}`),
   };
 
   // Goals & Milestones

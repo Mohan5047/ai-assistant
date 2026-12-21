@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Button } from '../ui/Button';
-import { Sun, Moon, Plus, LogOut, User } from 'lucide-react';
+import { Sun, Moon, Plus, LogOut, User, Bell } from 'lucide-react';
+import { Link } from 'react-router';
 import { formatDate } from '../../lib/date-utils';
 
 interface HeaderProps {
@@ -119,6 +120,23 @@ export const Header: React.FC<HeaderProps> = ({ onQuickAddEvent, onQuickAddTask 
             </div>
           )}
         </div>
+
+        {/* Notifications Link */}
+        <Link
+          to="/notifications"
+          aria-label="Notifications and Reminder Center"
+          style={{
+            padding: '8px',
+            borderRadius: 'var(--radius-sm)',
+            color: 'var(--text-secondary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textDecoration: 'none',
+          }}
+        >
+          <Bell size={18} />
+        </Link>
 
         {/* Theme Toggle */}
         <button

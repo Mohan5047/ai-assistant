@@ -10,6 +10,7 @@ import { Habits } from './pages/Habits';
 import { Notes } from './pages/Notes';
 import { Goals } from './pages/Goals';
 import { Focus } from './pages/Focus';
+import { Notifications } from './pages/Notifications';
 import { AiChat } from './pages/AiChat';
 import { Settings } from './pages/Settings';
 import { Login } from './pages/Login';
@@ -80,6 +81,7 @@ export default function App() {
                 <Route path="/notes" element={<Notes />} />
                 <Route path="/goals" element={<Goals />} />
                 <Route path="/focus" element={<Focus />} />
+                <Route path="/notifications" element={<Notifications />} />
                 <Route path="/ai" element={<AiChat />} />
                 <Route path="/settings" element={<Settings />} />
               </Route>

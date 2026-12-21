@@ -42,6 +42,27 @@ export class NotificationService {
   }
 
   /**
+   * List registered push devices for an authenticated user.
+   */
+  async listDevices(userId: string): Promise<DeviceResponse[]> {
+    const prisma = getPrismaClient();
+    const devices = await prisma.device.findMany({
+      where: { userId },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    return devices.map((device) => ({
+      id: device.id,
+      userId: device.userId,
+      token: device.token,
+      platform: device.platform as any,
+      isActive: device.isActive,
+      createdAt: device.createdAt.toISOString(),
+      updatedAt: device.updatedAt.toISOString(),
+    }));
+  }
+
+  /**
    * Unregister / deactivate a device token on logout or account removal.
    */
   async unregisterDevice(userId: string, token: string): Promise<void> {

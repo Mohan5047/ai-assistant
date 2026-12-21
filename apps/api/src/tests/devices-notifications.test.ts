@@ -156,4 +156,71 @@ describe('Devices & Push Notifications API', () => {
     expect(pushService.isQuietHours('UTC', '22:00', '07:00')).toBeDefined();
     expect(pushService.isQuietHours('UTC', null, null)).toBe(false);
   });
+
+  it('lists registered devices and manages reminder lifecycle (create, list, snooze, dismiss, delete)', async () => {
+    await request(app)
+      .post('/api/notifications/devices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ token: 'ExponentPushToken[center-dev-1]', platform: 'ios' })
+      .expect(201);
+
+    const devicesRes = await request(app)
+      .get('/api/notifications/devices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(devicesRes.body.data).toHaveLength(1);
+    expect(devicesRes.body.data[0].platform).toBe('ios');
+
+    const taskRes = await request(app)
+      .post('/api/tasks')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ title: 'Submit Expense Report', priority: 'HIGH' })
+      .expect(201);
+
+    const scheduledAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const createRemRes = await request(app)
+      .post('/api/notifications/reminders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        taskId: taskRes.body.data.id,
+        type: 'BOTH',
+        scheduledAt,
+        timezone: 'UTC',
+      })
+      .expect(201);
+
+    const reminderId = createRemRes.body.data.id;
+    expect(createRemRes.body.data.targetTitle).toBe('Submit Expense Report');
+    expect(createRemRes.body.data.targetType).toBe('task');
+
+    const listRes = await request(app)
+      .get('/api/notifications/reminders?status=PENDING')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(listRes.body.data).toHaveLength(1);
+
+    const snoozeRes = await request(app)
+      .post(`/api/notifications/reminders/${reminderId}/snooze`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ minutes: 30 })
+      .expect(200);
+    expect(snoozeRes.body.data.deliveryStatus).toBe('PENDING');
+
+    const dismissRes = await request(app)
+      .post(`/api/notifications/reminders/${reminderId}/dismiss`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(dismissRes.body.data.deliveryStatus).toBe('CANCELLED');
+
+    await request(app)
+      .delete(`/api/notifications/reminders/${reminderId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(204);
+
+    const afterDeleteRes = await request(app)
+      .get('/api/notifications/reminders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(afterDeleteRes.body.data).toHaveLength(0);
+  });
 });
