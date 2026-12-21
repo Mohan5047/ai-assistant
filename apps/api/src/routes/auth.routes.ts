@@ -84,6 +84,12 @@ router.get(
   asyncHandler(authController.exportData)
 );
 
+router.get(
+  '/audit-logs',
+  asyncHandler(authenticate as never),
+  asyncHandler(authController.getAuditLogs)
+);
+
 router.delete(
   '/account',
   asyncHandler(authenticate as never),

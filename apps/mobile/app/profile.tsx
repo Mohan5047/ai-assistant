@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,10 +13,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../src/context/AuthContext';
 import { useTheme } from '../src/context/ThemeContext';
 import { apiClient } from '../src/lib/api-client';
+import type { AuditEventResponse } from '@personal-ai-assistant/shared';
 import { Header } from '../src/components/ui/Header';
 import { Card } from '../src/components/ui/Card';
 import { Input } from '../src/components/ui/Input';
 import { Button } from '../src/components/ui/Button';
+import { Badge } from '../src/components/ui/Badge';
 
 export default function ProfileScreen() {
   const { user, refreshProfile, logout } = useAuth();
@@ -27,6 +29,8 @@ export default function ProfileScreen() {
   const [timezone, setTimezone] = useState(user?.timezone || 'UTC');
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<AuditEventResponse[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
 
   // Delete modal state
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -34,6 +38,22 @@ export default function ProfileScreen() {
   const [confirmEmail, setConfirmEmail] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const loadAuditLogs = async () => {
+    setLoadingLogs(true);
+    try {
+      const logs = await apiClient.auth.getAuditLogs(15);
+      setAuditLogs(logs);
+    } catch {
+      // ignore initial audit fetch errors
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAuditLogs();
+  }, []);
 
   const handleUpdate = async () => {
     if (!name.trim()) {
@@ -47,6 +67,7 @@ export default function ProfileScreen() {
         timezone: timezone.trim() || 'UTC',
       });
       await refreshProfile();
+      await loadAuditLogs();
       Alert.alert('Success', 'Profile updated successfully.');
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to update profile.');
@@ -59,9 +80,10 @@ export default function ProfileScreen() {
     setExporting(true);
     try {
       const data = await apiClient.auth.exportData();
+      await loadAuditLogs();
       Alert.alert(
         'GDPR Export Generated',
-        `Export successfully compiled!\n\nUser: ${data.user.email}\nEvents: ${data.events.length}\nTasks: ${data.tasks.length}\nReminders: ${data.reminders.length}\nGenerated: ${new Date(data.exportedAt).toLocaleString()}`,
+        `Export successfully compiled!\n\nUser: ${data.user.email}\nEvents: ${data.events.length}\nTasks: ${data.tasks.length}\nReminders: ${data.reminders.length}\nHabits: ${data.habits?.length ?? 0}\nNotes: ${data.notes?.length ?? 0}\nGoals: ${data.goals?.length ?? 0}\nFocus Sessions: ${data.focusSessions?.length ?? 0}\nGenerated: ${new Date(data.exportedAt).toLocaleString()}`,
         [{ text: 'OK' }]
       );
     } catch (err: any) {
@@ -72,7 +94,7 @@ export default function ProfileScreen() {
   };
 
   const handleDeleteAccount = async () => {
-    if (!confirmPassword || confirmEmail !== user?.email) {
+    if (confirmEmail.trim().toLowerCase() !== (user?.email || '').toLowerCase() || (user?.hasPassword && !confirmPassword)) {
       setDeleteError('Please type your exact email address and password to confirm.');
       return;
     }
@@ -80,7 +102,7 @@ export default function ProfileScreen() {
     setDeleting(true);
     try {
       await apiClient.auth.deleteAccount({
-        password: confirmPassword,
+        password: confirmPassword || undefined,
         confirmEmail: confirmEmail.trim(),
       });
       setShowDeleteModal(false);
@@ -147,7 +169,7 @@ export default function ProfileScreen() {
         <Card style={styles.card}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Export Your Data (GDPR)</Text>
           <Text style={[styles.cardSub, { color: colors.textSecondary }]}>
-            Download a portable JSON archive of all your events, tasks, reminders, and settings.
+            Download a portable JSON archive of all your events, tasks, reminders, habits, notes, goals, and focus sessions.
           </Text>
           <Button
             title="Export Account Data"
@@ -157,6 +179,51 @@ export default function ProfileScreen() {
             loading={exporting}
             style={{ marginTop: 12 }}
           />
+        </Card>
+
+        {/* Security Activity Log */}
+        <View style={styles.auditHeaderRow}>
+          <Text style={[styles.sectionHeading, { color: colors.textSecondary, marginBottom: 0 }]}>
+            SECURITY ACTIVITY LOG
+          </Text>
+          <Button
+            title="Refresh"
+            variant="ghost"
+            size="sm"
+            loading={loadingLogs}
+            onPress={loadAuditLogs}
+          />
+        </View>
+        <Card style={styles.card}>
+          {auditLogs.length === 0 ? (
+            <Text style={[styles.cardSub, { color: colors.textSecondary }]}>
+              No recent security events recorded yet.
+            </Text>
+          ) : (
+            auditLogs.map((entry, idx) => (
+              <View
+                key={entry.id}
+                style={[
+                  styles.auditRow,
+                  idx < auditLogs.length - 1 && {
+                    borderBottomWidth: 1,
+                    borderBottomColor: colors.border,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Badge
+                    label={entry.action}
+                    variant={entry.action.includes('RESET') ? 'warning' : 'info'}
+                  />
+                  <Text style={[styles.auditTime, { color: colors.textMuted }]}>
+                    {new Date(entry.createdAt).toLocaleString()}
+                    {entry.ipAddress ? ` · ${entry.ipAddress}` : ''}
+                  </Text>
+                </View>
+              </View>
+            ))
+          )}
         </Card>
 
         {/* Danger Zone */}
@@ -201,13 +268,15 @@ export default function ProfileScreen() {
               autoCapitalize="none"
             />
 
-            <Input
-              label="Password"
-              placeholder="••••••••"
-              isPassword
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-            />
+            {user?.hasPassword && (
+              <Input
+                label="Password"
+                placeholder="••••••••"
+                isPassword
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+              />
+            )}
 
             <View style={styles.modalActions}>
               <Button
@@ -301,5 +370,19 @@ const styles = StyleSheet.create({
   modalActions: {
     flexDirection: 'row',
     marginTop: 12,
+  },
+  auditHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  auditRow: {
+    paddingVertical: 10,
+  },
+  auditTime: {
+    fontSize: 11,
+    marginTop: 6,
   },
 });

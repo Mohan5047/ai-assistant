@@ -11,6 +11,7 @@ import {
   type UserProfile,
   type UpdateProfileRequest,
   type AccountExportResponse,
+  type AuditEventResponse,
 } from '@personal-ai-assistant/shared';
 import { sendPasswordResetEmail } from '../jobs/email.service.js';
 
@@ -18,6 +19,51 @@ const SALT_ROUNDS = 12;
 
 function normalizeEmail(email: string): string {
   return email.toLowerCase().trim();
+}
+
+export async function recordAuditEvent(params: {
+  userId?: string | null;
+  action: string;
+  entityType?: string | null;
+  entityId?: string | null;
+  metadata?: Record<string, unknown>;
+  ipAddress?: string | null;
+}): Promise<void> {
+  const prisma = getPrismaClient();
+  await prisma.auditEvent.create({
+    data: {
+      userId: params.userId ?? null,
+      action: params.action,
+      entityType: params.entityType ?? null,
+      entityId: params.entityId ?? null,
+      metadata: (params.metadata ?? {}) as any,
+      ipAddress: params.ipAddress ?? null,
+    },
+  });
+}
+
+export async function listAuditEvents(
+  userId: string,
+  limit = 30
+): Promise<AuditEventResponse[]> {
+  const prisma = getPrismaClient();
+  const safeLimit = Math.min(Math.max(limit, 1), 100);
+  const records = await prisma.auditEvent.findMany({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+    take: safeLimit,
+  });
+
+  return records.map((r) => ({
+    id: r.id,
+    userId: r.userId,
+    action: r.action,
+    entityType: r.entityType,
+    entityId: r.entityId,
+    metadata: ((r.metadata as Record<string, unknown> | null) || {}),
+    ipAddress: r.ipAddress,
+    createdAt: r.createdAt.toISOString(),
+  }));
 }
 
 function toUserProfile(user: {
@@ -48,12 +94,15 @@ function toUserProfile(user: {
   };
 }
 
-export async function registerUser(data: {
-  email: string;
-  password: string;
-  displayName: string;
-  timezone?: string;
-}): Promise<{ user: UserProfile; token: string }> {
+export async function registerUser(
+  data: {
+    email: string;
+    password: string;
+    displayName: string;
+    timezone?: string;
+  },
+  ipAddress?: string | null
+): Promise<{ user: UserProfile; token: string }> {
   const prisma = getPrismaClient();
   const email = normalizeEmail(data.email);
 
@@ -74,16 +123,28 @@ export async function registerUser(data: {
     },
   });
 
+  await recordAuditEvent({
+    userId: user.id,
+    action: 'AUTH_REGISTER',
+    entityType: 'USER',
+    entityId: user.id,
+    metadata: { timezone: user.timezone },
+    ipAddress,
+  });
+
   const profile = toUserProfile(user);
   const token = generateToken(user.id, user.email);
 
   return { user: profile, token };
 }
 
-export async function loginUser(data: {
-  email: string;
-  password: string;
-}): Promise<{ user: UserProfile; token: string }> {
+export async function loginUser(
+  data: {
+    email: string;
+    password: string;
+  },
+  ipAddress?: string | null
+): Promise<{ user: UserProfile; token: string }> {
   const prisma = getPrismaClient();
   const email = normalizeEmail(data.email);
 
@@ -111,13 +172,25 @@ export async function loginUser(data: {
     throw genericError;
   }
 
+  await recordAuditEvent({
+    userId: user.id,
+    action: 'AUTH_LOGIN',
+    entityType: 'USER',
+    entityId: user.id,
+    metadata: { method: 'password' },
+    ipAddress,
+  });
+
   const profile = toUserProfile(user);
   const token = generateToken(user.id, user.email);
 
   return { user: profile, token };
 }
 
-export async function authenticateWithGoogle(idToken: string): Promise<{ user: UserProfile; token: string }> {
+export async function authenticateWithGoogle(
+  idToken: string,
+  ipAddress?: string | null
+): Promise<{ user: UserProfile; token: string }> {
   const env = getEnv();
   if (!env.GOOGLE_CLIENT_ID) {
     throw new AppError(HTTP_STATUS.INTERNAL_SERVER_ERROR, 'CONFIG_ERROR', 'Google sign-in is not configured');
@@ -174,6 +247,15 @@ export async function authenticateWithGoogle(idToken: string): Promise<{ user: U
     throw new AppError(HTTP_STATUS.FORBIDDEN, 'ACCOUNT_INACTIVE', 'Account is not active');
   }
 
+  await recordAuditEvent({
+    userId: user.id,
+    action: 'AUTH_GOOGLE',
+    entityType: 'USER',
+    entityId: user.id,
+    metadata: { method: 'google' },
+    ipAddress,
+  });
+
   const profile = toUserProfile(user);
   const token = generateToken(user.id, user.email);
 
@@ -196,7 +278,10 @@ export async function getCurrentUser(userId: string): Promise<UserProfile> {
  * Generates an expiring single-use cryptographically secure token hash.
  * Always returns a generic message to prevent account enumeration.
  */
-export async function forgotPassword(emailInput: string): Promise<{ success: boolean; message: string }> {
+export async function forgotPassword(
+  emailInput: string,
+  ipAddress?: string | null
+): Promise<{ success: boolean; message: string }> {
   const prisma = getPrismaClient();
   const email = normalizeEmail(emailInput);
 
@@ -226,6 +311,14 @@ export async function forgotPassword(emailInput: string): Promise<{ success: boo
       token,
       displayName: user.displayName,
     });
+
+    await recordAuditEvent({
+      userId: user.id,
+      action: 'AUTH_PASSWORD_RESET_REQUESTED',
+      entityType: 'USER',
+      entityId: user.id,
+      ipAddress,
+    });
   }
 
   return {
@@ -237,7 +330,11 @@ export async function forgotPassword(emailInput: string): Promise<{ success: boo
 /**
  * Reset password using single-use token.
  */
-export async function resetPassword(token: string, newPassword: string): Promise<{ success: boolean; message: string }> {
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+  ipAddress?: string | null
+): Promise<{ success: boolean; message: string }> {
   const prisma = getPrismaClient();
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
@@ -265,6 +362,14 @@ export async function resetPassword(token: string, newPassword: string): Promise
     data: { usedAt: new Date() },
   });
 
+  await recordAuditEvent({
+    userId: resetRecord.userId,
+    action: 'AUTH_PASSWORD_RESET_COMPLETED',
+    entityType: 'USER',
+    entityId: resetRecord.userId,
+    ipAddress,
+  });
+
   return {
     success: true,
     message: 'Your password has been successfully reset. You may now log in.',
@@ -274,7 +379,11 @@ export async function resetPassword(token: string, newPassword: string): Promise
 /**
  * Update authenticated user's profile details.
  */
-export async function updateUserProfile(userId: string, data: UpdateProfileRequest): Promise<UserProfile> {
+export async function updateUserProfile(
+  userId: string,
+  data: UpdateProfileRequest,
+  ipAddress?: string | null
+): Promise<UserProfile> {
   const prisma = getPrismaClient();
 
   const user = await prisma.user.update({
@@ -286,13 +395,27 @@ export async function updateUserProfile(userId: string, data: UpdateProfileReque
     },
   });
 
+  await recordAuditEvent({
+    userId: user.id,
+    action: 'PROFILE_UPDATED',
+    entityType: 'USER',
+    entityId: user.id,
+    metadata: {
+      updatedFields: Object.keys(data).filter((k) => (data as Record<string, unknown>)[k] !== undefined),
+    },
+    ipAddress,
+  });
+
   return toUserProfile(user);
 }
 
 /**
  * Export all data associated with user account (GDPR & data portability compliance).
  */
-export async function exportUserData(userId: string): Promise<AccountExportResponse> {
+export async function exportUserData(
+  userId: string,
+  ipAddress?: string | null
+): Promise<AccountExportResponse> {
   const prisma = getPrismaClient();
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
@@ -305,6 +428,23 @@ export async function exportUserData(userId: string): Promise<AccountExportRespo
   const habits = await prisma.habit.findMany({ where: { userId }, include: { logs: true } });
   const notes = await prisma.note.findMany({ where: { userId } });
   const goals = await prisma.goal.findMany({ where: { userId }, include: { milestones: true } });
+
+  await recordAuditEvent({
+    userId,
+    action: 'ACCOUNT_DATA_EXPORTED',
+    entityType: 'USER',
+    entityId: userId,
+    metadata: {
+      eventsCount: events.length,
+      tasksCount: tasks.length,
+      remindersCount: reminders.length,
+      focusSessionsCount: focusSessions.length,
+      habitsCount: habits.length,
+      notesCount: notes.length,
+      goalsCount: goals.length,
+    },
+    ipAddress,
+  });
 
   return {
     user: toUserProfile(user),
@@ -324,6 +464,10 @@ export async function exportUserData(userId: string): Promise<AccountExportRespo
       calendarId: e.calendarId,
       syncStatus: e.syncStatus as any,
       lastSyncedAt: e.lastSyncedAt?.toISOString() || null,
+      recurrenceFrequency: (e as any).recurrenceFrequency || 'NONE',
+      recurrenceInterval: (e as any).recurrenceInterval ?? 1,
+      recurrenceEndDate: (e as any).recurrenceEndDate?.toISOString() || null,
+      recurrenceSeriesId: (e as any).recurrenceSeriesId ?? null,
       createdAt: e.createdAt.toISOString(),
       updatedAt: e.updatedAt.toISOString(),
     })),
@@ -340,6 +484,10 @@ export async function exportUserData(userId: string): Promise<AccountExportRespo
       timezone: t.timezone,
       eventId: t.eventId,
       completedAt: t.completedAt?.toISOString() || null,
+      recurrenceFrequency: (t as any).recurrenceFrequency || 'NONE',
+      recurrenceInterval: (t as any).recurrenceInterval ?? 1,
+      recurrenceEndDate: (t as any).recurrenceEndDate?.toISOString() || null,
+      recurrenceSeriesId: (t as any).recurrenceSeriesId ?? null,
       createdAt: t.createdAt.toISOString(),
       updatedAt: t.updatedAt.toISOString(),
     })),

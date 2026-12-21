@@ -32,6 +32,7 @@ import type {
   UpdateProfileRequest,
   DeleteAccountRequest,
   AccountExportResponse,
+  AuditEventResponse,
   PaginatedResponse,
   FocusSessionResponse,
   StartFocusSessionRequest,
@@ -187,6 +188,7 @@ class MobileApiClient {
     resetPassword: (data: ResetPasswordRequest) => this.post<{ success: boolean; message: string }>('/auth/reset-password', data),
     updateProfile: (data: UpdateProfileRequest) => this.patch<{ user: UserProfile }>('/auth/profile', data),
     exportData: () => this.get<AccountExportResponse>('/auth/export-data'),
+    getAuditLogs: (limit = 20) => this.get<AuditEventResponse[]>('/auth/audit-logs', { params: { limit } }),
     deleteAccount: (data: DeleteAccountRequest) => this.request<{ success: boolean; message: string }>('/auth/account', {
       method: 'DELETE',
       body: JSON.stringify(data),

@@ -205,6 +205,17 @@ export interface MockGoalMilestoneRecord {
   updatedAt: Date;
 }
 
+export interface MockAuditEventRecord {
+  id: string;
+  userId: string | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  metadata: Record<string, unknown> | null;
+  ipAddress: string | null;
+  createdAt: Date;
+}
+
 export function createMockPrismaClient(): PrismaClient {
   const users: MockUserRecord[] = [];
   const events: MockEventRecord[] = [];
@@ -221,6 +232,7 @@ export function createMockPrismaClient(): PrismaClient {
   const notes: MockNoteRecord[] = [];
   const goals: MockGoalRecord[] = [];
   const goalMilestones: MockGoalMilestoneRecord[] = [];
+  const auditEvents: MockAuditEventRecord[] = [];
 
   const mockClient = {
     $connect: async () => {},
@@ -294,6 +306,9 @@ export function createMockPrismaClient(): PrismaClient {
             for (let j = goalMilestones.length - 1; j >= 0; j--) if (goalMilestones[j]!.goalId === gid) goalMilestones.splice(j, 1);
             goals.splice(i, 1);
           }
+        }
+        for (const ev of auditEvents) {
+          if (ev.userId === where.id) ev.userId = null;
         }
         return deleted;
       },
@@ -1334,6 +1349,47 @@ export function createMockPrismaClient(): PrismaClient {
       },
     },
 
+    auditEvent: {
+      create: async ({ data }: { data: any }) => {
+        const rec: MockAuditEventRecord = {
+          id: data.id || crypto.randomUUID(),
+          userId: data.userId ?? null,
+          action: data.action,
+          entityType: data.entityType ?? null,
+          entityId: data.entityId ?? null,
+          metadata: data.metadata ?? {},
+          ipAddress: data.ipAddress ?? null,
+          createdAt: new Date(),
+        };
+        auditEvents.push(rec);
+        return rec;
+      },
+      findMany: async ({
+        where = {},
+        orderBy,
+        take = 50,
+      }: {
+        where?: any;
+        orderBy?: any;
+        take?: number;
+      }) => {
+        const filtered = auditEvents.filter((ev) => {
+          if (where.userId !== undefined && ev.userId !== where.userId) return false;
+          if (where.action && ev.action !== where.action) return false;
+          return true;
+        });
+        if (orderBy?.createdAt === 'desc') {
+          filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        } else if (orderBy?.createdAt === 'asc') {
+          filtered.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+        }
+        return filtered.slice(0, take);
+      },
+      count: async ({ where = {} }: { where?: any }) => {
+        return (await mockClient.auditEvent.findMany({ where, take: 999999 })).length;
+      },
+    },
+
     __clearAll: () => {
       users.length = 0;
       events.length = 0;
@@ -1350,6 +1406,7 @@ export function createMockPrismaClient(): PrismaClient {
       notes.length = 0;
       goals.length = 0;
       goalMilestones.length = 0;
+      auditEvents.length = 0;
     },
   };
 

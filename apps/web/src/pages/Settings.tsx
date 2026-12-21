@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiClient } from '../lib/api-client';
@@ -6,7 +7,12 @@ import { Card } from '../components/ui/Card';
 import { Input, Select } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import type { GoogleCalendarStatus } from '@personal-ai-assistant/shared';
+import { Modal } from '../components/ui/Modal';
+import type {
+  GoogleCalendarStatus,
+  AuditEventResponse,
+  AccountExportResponse,
+} from '@personal-ai-assistant/shared';
 import {
   Shield,
   LogOut,
@@ -15,6 +21,11 @@ import {
   ExternalLink,
   Sun,
   Moon,
+  Download,
+  Trash2,
+  Bell,
+  History,
+  AlertTriangle,
 } from 'lucide-react';
 
 const TIMEZONE_OPTIONS = [
@@ -32,18 +43,23 @@ const TIMEZONE_OPTIONS = [
 ];
 
 export const Settings: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const { theme, setTheme } = useTheme();
 
   // Profile Form
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [timezone, setTimezone] = useState(user?.timezone || 'UTC');
-  const [language, setLanguage] = useState('en');
+  const [language, setLanguage] = useState(user?.preferredLanguage || 'en');
+  const [profileSaving, setProfileSaving] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   // Notification Preferences
   const [emailNotifications, setEmailNotifications] = useState(true);
+  const [pushNotifications, setPushNotifications] = useState(true);
   const [reminderOffset, setReminderOffset] = useState('15');
+  const [notifSaving, setNotifSaving] = useState(false);
+  const [notifSaved, setNotifSaved] = useState(false);
 
   // AI Preferences
   const [aiBriefingTime, setAiBriefingTime] = useState('08:00');
@@ -55,16 +71,55 @@ export const Settings: React.FC = () => {
   const [syncLoading, setSyncLoading] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  // GDPR Data Export & Security Audit Log
+  const [exporting, setExporting] = useState(false);
+  const [exportSummary, setExportSummary] = useState<AccountExportResponse | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditEventResponse[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+
+  // Delete Account Modal
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   useEffect(() => {
     if (user) {
       setDisplayName(user.displayName);
       setTimezone(user.timezone);
+      setLanguage(user.preferredLanguage || 'en');
     }
   }, [user]);
 
   useEffect(() => {
     loadCalendarStatus();
+    loadNotificationPrefs();
+    loadAuditLogs();
   }, []);
+
+  const loadNotificationPrefs = async () => {
+    try {
+      const prefs = await apiClient.notifications.getPreferences();
+      setEmailNotifications(prefs.email);
+      setPushNotifications(prefs.push);
+      setReminderOffset(String(prefs.reminderMinutesBefore || 15));
+    } catch (err) {
+      console.error('Failed to load notification preferences', err);
+    }
+  };
+
+  const loadAuditLogs = async () => {
+    try {
+      setAuditLoading(true);
+      const logs = await apiClient.auth.getAuditLogs(25);
+      setAuditLogs(logs);
+    } catch (err) {
+      console.error('Failed to load security audit logs', err);
+    } finally {
+      setAuditLoading(false);
+    }
+  };
 
   const loadCalendarStatus = async () => {
     try {
@@ -121,10 +176,98 @@ export const Settings: React.FC = () => {
     }
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setProfileSaved(true);
-    setTimeout(() => setProfileSaved(false), 3000);
+    if (!displayName.trim()) {
+      setProfileError('Full name cannot be empty.');
+      return;
+    }
+    try {
+      setProfileSaving(true);
+      setProfileError(null);
+      await apiClient.auth.updateProfile({
+        displayName: displayName.trim(),
+        timezone,
+        preferredLanguage: language,
+      });
+      await refreshUser();
+      await loadAuditLogs();
+      setProfileSaved(true);
+      setTimeout(() => setProfileSaved(false), 3000);
+    } catch (err: any) {
+      setProfileError(err.message || 'Failed to update profile.');
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const handleSaveNotificationPrefs = async () => {
+    try {
+      setNotifSaving(true);
+      await apiClient.notifications.updatePreferences({
+        email: emailNotifications,
+        push: pushNotifications,
+        reminderMinutesBefore: Number(reminderOffset) || 15,
+      });
+      setNotifSaved(true);
+      setTimeout(() => setNotifSaved(false), 3000);
+    } catch (err: any) {
+      setFeedback(err.message || 'Failed to save notification preferences');
+    } finally {
+      setNotifSaving(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    try {
+      setExporting(true);
+      const data = await apiClient.auth.exportData();
+      setExportSummary(data);
+
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `personal-ai-assistant-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setFeedback('Account data archive generated and downloaded.');
+      await loadAuditLogs();
+    } catch (err: any) {
+      setFeedback(err.message || 'Failed to export account data');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (confirmEmail.trim().toLowerCase() !== (user?.email || '').toLowerCase()) {
+      setDeleteError('Confirmation email does not match your account email.');
+      return;
+    }
+    if (user?.hasPassword && !confirmPassword) {
+      setDeleteError('Password is required to confirm account deletion.');
+      return;
+    }
+    try {
+      setDeletingAccount(true);
+      setDeleteError(null);
+      await apiClient.auth.deleteAccount({
+        confirmEmail: confirmEmail.trim(),
+        password: confirmPassword || undefined,
+      });
+      setShowDeleteModal(false);
+      await logout();
+    } catch (err: any) {
+      setDeleteError(err.message || 'Failed to delete account');
+      setDeletingAccount(false);
+    }
   };
 
   const isCalendarConnected = calendarStatus?.isConnected ?? false;
@@ -193,13 +336,17 @@ export const Settings: React.FC = () => {
             />
           </div>
 
+          {profileError && (
+            <p style={{ fontSize: '0.82rem', color: 'var(--danger)' }}>{profileError}</p>
+          )}
+
           <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px' }}>
             {profileSaved && (
               <span style={{ fontSize: '0.85rem', color: 'var(--success)', fontWeight: 500 }}>
-                ✓ Preferences updated
+                ✓ Preferences saved to your account
               </span>
             )}
-            <Button type="submit" variant="primary" size="sm">
+            <Button type="submit" variant="primary" size="sm" loading={profileSaving}>
               Save Profile
             </Button>
           </div>
@@ -340,7 +487,17 @@ export const Settings: React.FC = () => {
       </Card>
 
       {/* Notification Preferences */}
-      <Card title="Reminder & Notification Settings">
+      <Card
+        title="Reminder & Notification Settings"
+        action={
+          <Link to="/notifications" style={{ textDecoration: 'none' }}>
+            <Button variant="secondary" size="sm">
+              <Bell size={14} />
+              <span>Open Reminder Center</span>
+            </Button>
+          </Link>
+        }
+      >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem' }}>
             <input
@@ -352,25 +509,145 @@ export const Settings: React.FC = () => {
             <span>Send email reminders for events and high-priority tasks</span>
           </label>
 
-          <div style={{ maxWidth: '300px' }}>
-            <Select
-              label="Default Reminder Notice"
-              value={reminderOffset}
-              onChange={(e) => setReminderOffset(e.target.value)}
-              options={[
-                { value: '5', label: '5 minutes before' },
-                { value: '15', label: '15 minutes before' },
-                { value: '30', label: '30 minutes before' },
-                { value: '60', label: '1 hour before' },
-              ]}
+          <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem' }}>
+            <input
+              type="checkbox"
+              checked={pushNotifications}
+              onChange={(e) => setPushNotifications(e.target.checked)}
+              style={{ width: '16px', height: '16px', accentColor: 'var(--primary)' }}
             />
+            <span>Send push notifications to registered mobile devices</span>
+          </label>
+
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+            <div style={{ minWidth: '240px' }}>
+              <Select
+                label="Default Reminder Notice"
+                value={reminderOffset}
+                onChange={(e) => setReminderOffset(e.target.value)}
+                options={[
+                  { value: '5', label: '5 minutes before' },
+                  { value: '15', label: '15 minutes before' },
+                  { value: '30', label: '30 minutes before' },
+                  { value: '60', label: '1 hour before' },
+                ]}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              {notifSaved && (
+                <span style={{ fontSize: '0.82rem', color: 'var(--success)', fontWeight: 500 }}>
+                  ✓ Notification settings saved
+                </span>
+              )}
+              <Button variant="primary" size="sm" onClick={handleSaveNotificationPrefs} loading={notifSaving}>
+                Save Notification Settings
+              </Button>
+            </div>
           </div>
         </div>
       </Card>
 
+      {/* Data Export & GDPR Portability */}
+      <Card
+        title="Data Export & Account Backup"
+        action={<Badge variant="primary">GDPR Portable JSON</Badge>}
+      >
+        <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '16px', lineHeight: 1.5 }}>
+          Download a complete JSON archive containing your profile, events, tasks, reminders, focus sessions, habits, notes, goals, and preferences.
+        </p>
+
+        {exportSummary && (
+          <div
+            style={{
+              padding: '12px 14px',
+              backgroundColor: 'var(--bg-secondary)',
+              borderRadius: 'var(--radius-sm)',
+              marginBottom: '14px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '12px',
+              fontSize: '0.8rem',
+            }}
+          >
+            <span><strong>Events:</strong> {exportSummary.events.length}</span>
+            <span><strong>Tasks:</strong> {exportSummary.tasks.length}</span>
+            <span><strong>Reminders:</strong> {exportSummary.reminders.length}</span>
+            <span><strong>Habits:</strong> {exportSummary.habits?.length ?? 0}</span>
+            <span><strong>Notes:</strong> {exportSummary.notes?.length ?? 0}</span>
+            <span><strong>Goals:</strong> {exportSummary.goals?.length ?? 0}</span>
+            <span><strong>Focus:</strong> {exportSummary.focusSessions?.length ?? 0}</span>
+          </div>
+        )}
+
+        <Button variant="secondary" size="sm" onClick={handleExportData} loading={exporting}>
+          <Download size={15} />
+          <span>Download Account Backup (.json)</span>
+        </Button>
+      </Card>
+
+      {/* Security Activity Log */}
+      <Card
+        title="Security Activity Log"
+        action={
+          <Button variant="secondary" size="sm" onClick={loadAuditLogs} loading={auditLoading}>
+            <RefreshCw size={14} />
+            <span>Refresh</span>
+          </Button>
+        }
+      >
+        <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
+          Recent authentication, profile, and data export events recorded on your account.
+        </p>
+
+        {auditLogs.length === 0 ? (
+          <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            <History size={20} style={{ marginBottom: '6px', opacity: 0.7 }} />
+            <div>No security events recorded yet.</div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '280px', overflowY: 'auto' }}>
+            {auditLogs.map((entry) => (
+              <div
+                key={entry.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--bg-secondary)',
+                  fontSize: '0.8rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <Badge variant={entry.action.includes('RESET') ? 'warning' : 'neutral'}>
+                    {entry.action}
+                  </Badge>
+                  {entry.ipAddress && (
+                    <span style={{ color: 'var(--text-muted)' }}>IP: {entry.ipAddress}</span>
+                  )}
+                  {entry.metadata && Object.keys(entry.metadata).length > 0 && (
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      {Object.entries(entry.metadata)
+                        .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`)
+                        .join(' · ')}
+                    </span>
+                  )}
+                </div>
+                <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                  {new Date(entry.createdAt).toLocaleString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       {/* Security & Session */}
       <Card title="Account Security & Session">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
           <div>
             <h4 style={{ fontSize: '0.9rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Shield size={16} color="var(--primary)" />
@@ -381,12 +658,90 @@ export const Settings: React.FC = () => {
             </p>
           </div>
 
-          <Button variant="danger" size="sm" onClick={() => logout()}>
-            <LogOut size={15} />
-            <span>Log out</span>
-          </Button>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <Button variant="secondary" size="sm" onClick={() => logout()}>
+              <LogOut size={15} />
+              <span>Log out</span>
+            </Button>
+            <Button variant="danger" size="sm" onClick={() => setShowDeleteModal(true)}>
+              <Trash2 size={15} />
+              <span>Delete Account</span>
+            </Button>
+          </div>
         </div>
       </Card>
+
+      <Modal
+        isOpen={showDeleteModal}
+        onClose={() => {
+          setShowDeleteModal(false);
+          setDeleteError(null);
+        }}
+        title="Delete Account Permanently"
+        maxWidth="460px"
+      >
+        <form onSubmit={handleDeleteAccount} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div
+            style={{
+              padding: '12px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'rgba(239, 68, 68, 0.08)',
+              border: '1px solid rgba(239, 68, 68, 0.25)',
+              color: 'var(--danger)',
+              fontSize: '0.82rem',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '8px',
+            }}
+          >
+            <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '1px' }} />
+            <span>
+              This permanently removes your account and all events, tasks, habits, notes, goals, AI conversations, and Google Calendar connections.
+            </span>
+          </div>
+
+          {deleteError && (
+            <p style={{ fontSize: '0.82rem', color: 'var(--danger)' }}>{deleteError}</p>
+          )}
+
+          <Input
+            label={`Confirm Email (${user?.email || ''})`}
+            type="email"
+            placeholder={user?.email || 'you@example.com'}
+            value={confirmEmail}
+            onChange={(e) => setConfirmEmail(e.target.value)}
+            required
+          />
+
+          {user?.hasPassword && (
+            <Input
+              label="Account Password"
+              type="password"
+              placeholder="••••••••"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+            />
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setShowDeleteModal(false);
+                setDeleteError(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" size="sm" loading={deletingAccount}>
+              Permanently Delete Account
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

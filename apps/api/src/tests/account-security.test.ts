@@ -127,6 +127,21 @@ describe('Account Recovery & Security API', () => {
         priority: 'HIGH',
       });
 
+    await request(app)
+      .post('/api/habits')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ title: 'Daily Stretch' });
+
+    await request(app)
+      .post('/api/notes')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ title: 'Backup Note', content: 'Remember to ship v2' });
+
+    await request(app)
+      .post('/api/goals')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ title: 'Complete Q4 Audit' });
+
     const exportRes = await request(app)
       .get('/api/auth/export-data')
       .set('Authorization', `Bearer ${authToken}`);
@@ -135,7 +150,51 @@ describe('Account Recovery & Security API', () => {
     expect(exportRes.body.data.user.email).toBe(userEmail);
     expect(exportRes.body.data.events).toHaveLength(1);
     expect(exportRes.body.data.tasks).toHaveLength(1);
+    expect(exportRes.body.data.habits).toHaveLength(1);
+    expect(exportRes.body.data.notes).toHaveLength(1);
+    expect(exportRes.body.data.goals).toHaveLength(1);
+    expect(Array.isArray(exportRes.body.data.focusSessions)).toBe(true);
     expect(exportRes.body.data.exportedAt).toBeDefined();
+  });
+
+  it('records security audit events newest-first and isolates them per user', async () => {
+    await request(app)
+      .patch('/api/auth/profile')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ displayName: 'Audit Checked User' });
+
+    await request(app)
+      .get('/api/auth/export-data')
+      .set('Authorization', `Bearer ${authToken}`);
+
+    // Register a second isolated user
+    const userBReg = await request(app)
+      .post('/api/auth/register')
+      .send({
+        email: 'other-user@example.com',
+        password: 'Password123!',
+        displayName: 'Other User',
+      });
+    const userBToken = userBReg.body.data.token;
+
+    const logsRes = await request(app)
+      .get('/api/auth/audit-logs?limit=10')
+      .set('Authorization', `Bearer ${authToken}`);
+
+    expect(logsRes.status).toBe(200);
+    const actions = logsRes.body.data.map((e: any) => e.action);
+    expect(actions).toContain('AUTH_REGISTER');
+    expect(actions).toContain('PROFILE_UPDATED');
+    expect(actions).toContain('ACCOUNT_DATA_EXPORTED');
+    expect(logsRes.body.data[0].action).toBe('ACCOUNT_DATA_EXPORTED');
+
+    // User B only sees User B's audit logs
+    const logsBRes = await request(app)
+      .get('/api/auth/audit-logs')
+      .set('Authorization', `Bearer ${userBToken}`);
+    expect(logsBRes.status).toBe(200);
+    expect(logsBRes.body.data).toHaveLength(1);
+    expect(logsBRes.body.data[0].action).toBe('AUTH_REGISTER');
   });
 
   it('deletes account permanently with email and password confirmation', async () => {

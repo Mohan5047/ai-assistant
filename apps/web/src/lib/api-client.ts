@@ -3,6 +3,10 @@ import type {
   LoginRequest,
   RegisterRequest,
   AuthResponse,
+  UpdateProfileRequest,
+  DeleteAccountRequest,
+  AccountExportResponse,
+  AuditEventResponse,
   EventResponse,
   CreateEventRequest,
   UpdateEventRequest,
@@ -156,6 +160,16 @@ class ApiClient {
     google: (idToken: string) => this.post<AuthResponse>('/auth/google', { idToken }),
     me: () => this.get<{ user: UserProfile }>('/auth/me'),
     logout: () => this.post<{ message: string }>('/auth/logout'),
+    updateProfile: (data: UpdateProfileRequest) =>
+      this.patch<{ user: UserProfile }>('/auth/profile', data),
+    exportData: () => this.get<AccountExportResponse>('/auth/export-data'),
+    getAuditLogs: (limit = 25) =>
+      this.get<AuditEventResponse[]>('/auth/audit-logs', { params: { limit } }),
+    deleteAccount: (data: DeleteAccountRequest) =>
+      this.request<{ success: boolean; message: string }>('/auth/account', {
+        method: 'DELETE',
+        body: JSON.stringify(data),
+      }),
   };
 
   // Dashboard

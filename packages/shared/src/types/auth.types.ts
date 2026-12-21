@@ -60,3 +60,14 @@ export interface AccountExportResponse {
   preferences: import('./user.types.js').NotificationPreferences;
   exportedAt: string;
 }
+
+export interface AuditEventResponse {
+  id: string;
+  userId: string | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  metadata: Record<string, unknown>;
+  ipAddress: string | null;
+  createdAt: string;
+}

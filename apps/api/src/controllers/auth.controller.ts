@@ -19,7 +19,7 @@ export async function register(
   req: AuthenticatedRequest,
   res: Response
 ): Promise<void> {
-  const result = await authService.registerUser(req.body);
+  const result = await authService.registerUser(req.body, req.ip || null);
   setTokenCookie(res, result.token);
   res.status(HTTP_STATUS.CREATED).json({
     success: true,
@@ -31,7 +31,7 @@ export async function login(
   req: AuthenticatedRequest,
   res: Response
 ): Promise<void> {
-  const result = await authService.loginUser(req.body);
+  const result = await authService.loginUser(req.body, req.ip || null);
   setTokenCookie(res, result.token);
   res.json({
     success: true,
@@ -44,7 +44,7 @@ export async function googleAuth(
   res: Response
 ): Promise<void> {
   const { idToken } = req.body;
-  const result = await authService.authenticateWithGoogle(idToken);
+  const result = await authService.authenticateWithGoogle(idToken, req.ip || null);
   setTokenCookie(res, result.token);
   res.json({
     success: true,
@@ -80,7 +80,7 @@ export async function forgotPassword(
   req: AuthenticatedRequest,
   res: Response
 ): Promise<void> {
-  const result = await authService.forgotPassword(req.body.email);
+  const result = await authService.forgotPassword(req.body.email, req.ip || null);
   res.json({ success: true, data: result });
 }
 
@@ -89,7 +89,7 @@ export async function resetPassword(
   res: Response
 ): Promise<void> {
   const { token, newPassword } = req.body;
-  const result = await authService.resetPassword(token, newPassword);
+  const result = await authService.resetPassword(token, newPassword, req.ip || null);
   res.json({ success: true, data: result });
 }
 
@@ -97,7 +97,7 @@ export async function updateProfile(
   req: AuthenticatedRequest,
   res: Response
 ): Promise<void> {
-  const user = await authService.updateUserProfile(req.userId!, req.body);
+  const user = await authService.updateUserProfile(req.userId!, req.body, req.ip || null);
   res.json({ success: true, data: { user } });
 }
 
@@ -105,8 +105,18 @@ export async function exportData(
   req: AuthenticatedRequest,
   res: Response
 ): Promise<void> {
-  const data = await authService.exportUserData(req.userId!);
+  const data = await authService.exportUserData(req.userId!, req.ip || null);
   res.json({ success: true, data });
+}
+
+export async function getAuditLogs(
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> {
+  const rawLimit = Number(req.query.limit);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 30;
+  const events = await authService.listAuditEvents(req.userId!, limit);
+  res.json({ success: true, data: events });
 }
 
 export async function deleteAccount(
