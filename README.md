@@ -77,7 +77,7 @@ personal-ai-assistant/
 ├── apps/
 │   ├── api/                       # Express REST API, Prisma schema, background worker
 │   │   ├── prisma/
-│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, FocusSession, Habit, HabitLog, Note, Goal, GoalMilestone, CalendarConnection, AiThread, Device, PasswordResetToken
+│   │   │   ├── schema.prisma      # Models: User, Event, Task, Reminder, AuditEvent, FocusSession, Habit, HabitLog, Note, Goal, GoalMilestone, CalendarConnection, AiThread, Device, PasswordResetToken
 │   │   │   └── migrations/        # Immutable SQL migrations
 │   │   ├── src/
 │   │   │   ├── config/            # Environment validation (Zod) & Prisma singleton
@@ -98,7 +98,7 @@ personal-ai-assistant/
 │   │   │   │   └── dashboard.service.ts
 │   │   │   ├── jobs/              # BullMQ queue definitions, push service, email service
 │   │   │   ├── utils/             # AES-256 encryption, logger, JWT, async wrapper
-│   │   │   ├── tests/             # 15 test suites (85 unit & integration tests)
+│   │   │   ├── tests/             # 15 API test files (88 unit & integration tests via Vitest + Supertest)
 │   │   │   ├── app.ts             # Express app setup & middleware pipeline
 │   │   │   ├── server.ts          # Main HTTP server entrypoint
 │   │   │   └── worker.ts          # Standalone BullMQ worker entrypoint
@@ -109,7 +109,8 @@ personal-ai-assistant/
 │   │   │   ├── components/        # Component UI library (Button, Card, Input, Modal, Badge, etc.)
 │   │   │   ├── context/           # AuthContext & ThemeContext
 │   │   │   ├── lib/               # Typed API client & date formatting helpers
-│   │   │   ├── pages/             # Dashboard, Calendar, Tasks, Focus, AiChat, Settings, Login, Register
+│   │   │   ├── pages/             # Dashboard, Calendar, Tasks, Habits, Notes, Goals, Focus, Notifications, AiChat, Settings, Login, Register
+│   │   │   ├── tests/             # 3 Web test files (14 UI component, API client & date utility tests)
 │   │   │   ├── App.tsx            # Protected client-side routing
 │   │   │   └── main.tsx           # Web entrypoint
 │   │   ├── nginx.conf             # Nginx configuration for production SPA routing
@@ -140,9 +141,13 @@ personal-ai-assistant/
 │       ├── src/
 │       │   ├── components/ui/     # Native UI Kit: Button, Input, Card, Badge, Header, EmptyState
 │       │   ├── context/           # ThemeContext (Light/Dark) & AuthContext (SecureStore token)
-│       │   └── lib/               # Typed MobileApiClient & Expo Notifications helper
+│       │   ├── lib/               # Typed MobileApiClient & Expo Notifications helper
+│       │   └── tests/             # 2 Mobile test files (8 SecureStore, Push, API client & contract tests)
 │       ├── eas.json               # EAS Build configuration (development, preview, production)
 │       └── package.json
+├── .github/
+│   └── workflows/
+│       └── ci.yml                 # GitHub Actions CI pipeline (typecheck, build, test, Docker build)
 ├── packages/
 │   └── shared/                    # Shared contracts, Zod schemas, TypeScript types, constants
 │       ├── src/
@@ -247,11 +252,16 @@ npm run dev:mobile
 
 ## 6. Testing & Quality Verification
 
-The repository includes a comprehensive automated test suite verifying auth, events, tasks, AI tool calling, daily planning, Google Calendar encryption, reminder idempotency, device registration, quiet hours, GDPR export, and cascading account deletion:
+The repository includes 20 automated test files (110 total tests) across `apps/api`, `apps/web`, and `apps/mobile` verifying auth, security audit logs, events, tasks, habits, notes, goals, focus analytics, AI tool calling, daily planning, Google Calendar encryption, reminder snooze/dismiss/idempotency, device registration, quiet hours, GDPR export, cascading account deletion, Web UI components, API clients, and shared Zod contracts (using mocked DB/HTTP providers in automated suites):
 
 ```bash
-# Run all 69 backend test suites
+# Run all test suites across API, Web, and Mobile (20 test files, 110 tests)
 npm test
+
+# Or run per-workspace test suites
+npm run test:api
+npm run test:web
+npm run test:mobile
 
 # Run strict TypeScript typecheck across all 3 workspaces (api, web, mobile)
 npm run typecheck
@@ -259,6 +269,8 @@ npm run typecheck
 # Build all production bundles (shared, api, web)
 npm run build
 ```
+
+All pushes and pull requests targeting `main` automatically run `.github/workflows/ci.yml` to verify dependencies, Prisma generation, strict typechecks, production builds, automated tests, and Docker image builds.
 
 ---
 
@@ -294,7 +306,8 @@ npx eas-cli build --profile preview --platform all
 | `POST` | `/api/auth/reset-password` | Set new password with reset token | No |
 | `GET` | `/api/auth/me` | Fetch authenticated user profile | Yes |
 | `PATCH` | `/api/auth/profile` | Update profile (name, timezone, language) | Yes |
-| `GET` | `/api/auth/export-data` | Full GDPR JSON data archive | Yes |
+| `GET` | `/api/auth/export-data` | Full GDPR JSON data archive (events, tasks, reminders, habits, notes, goals, focus) | Yes |
+| `GET` | `/api/auth/audit-logs` | Recent security audit trail for the authenticated user | Yes |
 | `DELETE` | `/api/auth/account` | Permanent account deletion with password | Yes |
 | `POST` | `/api/auth/logout` | Clear session / invalidate token | Yes |
 | `GET` | `/api/dashboard/summary` | Aggregated metrics, today's schedule, AI briefing | Yes |
@@ -315,11 +328,17 @@ npx eas-cli build --profile preview --platform all
 | `GET` | `/api/calendar/google/status` | Connection status and sync timestamps | Yes |
 | `POST` | `/api/calendar/sync` | Trigger two-way Google Calendar synchronization | Yes |
 | `POST` | `/api/calendar/google/disconnect` | Disconnect Google Calendar integration | Yes |
+| `GET` | `/api/notifications/devices` | List registered mobile push devices for the user | Yes |
 | `POST` | `/api/notifications/devices` | Register mobile push token (`expo-notifications`) | Yes |
 | `DELETE` | `/api/notifications/devices/:token` | Unregister mobile device token | Yes |
 | `GET` | `/api/notifications/preferences` | Get push/email and quiet hours preferences | Yes |
 | `PUT` | `/api/notifications/preferences` | Update push/email and quiet hours preferences | Yes |
 | `POST` | `/api/notifications/test-push` | Send diagnostic test push notification | Yes |
+| `GET` | `/api/notifications/reminders` | List reminders filtered by delivery status (`PENDING`, `SENT`, `FAILED`, `CANCELLED`) | Yes |
+| `POST` | `/api/notifications/reminders` | Schedule a custom event or task reminder | Yes |
+| `POST` | `/api/notifications/reminders/:id/snooze` | Snooze a reminder by relative minutes or target timestamp | Yes |
+| `POST` | `/api/notifications/reminders/:id/dismiss` | Dismiss / cancel a pending reminder | Yes |
+| `DELETE` | `/api/notifications/reminders/:id` | Permanently delete a reminder | Yes |
 | `GET` | `/api/focus/active` | Fetch currently running focus timer session | Yes |
 | `GET` | `/api/focus/sessions` | List paginated focus session history | Yes |
 | `POST` | `/api/focus/sessions` | Start a new Pomodoro / Deep Work focus session | Yes |
